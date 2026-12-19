@@ -2,7 +2,8 @@
 
 - **Status:** accepted; amended by [0033](0033-a-subject-is-a-series.md) — the series row
   also carries the sensor name the newest measurement gave it — and by
-  [0060](0060-a-measurement-may-carry-notes.md), for the notes that measurement came with
+  [0060](0060-a-measurement-may-carry-notes.md), for the notes that measurement came with, and
+  by [0061](0061-a-removed-node-is-deleted-by-hand.md): the row goes when its node is deleted
 - **Date:** 2026-09-20
 - **Source:** [issue #15](https://github.com/pravbeseda/monitor/issues/15),
   [issue #45](https://github.com/pravbeseda/monitor/issues/45),

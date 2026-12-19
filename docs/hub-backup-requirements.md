@@ -71,9 +71,9 @@ empty: no history, and no thresholds, so nothing has a level and every node look
    database unencrypted anyway. The database is personal data rather than a secret, but it is
    everything the monitor knows about its owner.
 
-6. **Retention keeps at least seven daily and four weekly copies.** A threshold deleted by
-   mistake, or a database damaged by a bad release, is often noticed days later, and the
-   newest copy by then already carries the damage.
+6. **Retention keeps at least seven daily and four weekly copies.** A threshold or a
+   removed node deleted by mistake, or a database damaged by a bad release, is often noticed
+   days later, and the newest copy by then already carries the damage.
 
 7. **A failed run shows on the monitor.** Either unit left `failed` raises
    `systemd.failed_units` on the hub host's own node, once that node exists

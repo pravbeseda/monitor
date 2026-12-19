@@ -84,6 +84,8 @@ func (s stored) ConfigureEvery(context.Context, storage.SeriesRef, *storage.Thre
 	return s.err
 }
 
+func (s stored) DeleteNode(context.Context, string) (bool, error) { return false, s.err }
+
 func (s stored) Excluded(context.Context, storage.SeriesRef) (bool, error) { return false, s.err }
 
 var laptop = storage.NodeState{

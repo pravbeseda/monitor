@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ .Locale }}">
+<head>
+{{ template "shell" . }}
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 34rem; padding: 0 1rem; }
+    .settings button.danger { background: #b62324; border-color: #da3633; color: #fff; font-weight: 500; }
+  </style>
+</head>
+<body>
+  {{ template "tabs" . }}
+  <main class="settings">
+    <h1>{{ .Title }}: {{ .Node }}</h1>
+    <p class="meta">{{ .LastSeenLabel }}: {{ .LastSeen }}</p>
+    <p class="meta">{{ .Series }}</p>
+    <p>{{ .Warning }}</p>
+    <form method="post" action="{{ .Action }}">
+      <div class="settings-actions">
+        <button type="submit" class="danger">{{ .DeleteLabel }}</button>
+        <a class="button" href="{{ .CancelURL }}">{{ .CancelLabel }}</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

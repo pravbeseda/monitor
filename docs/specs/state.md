@@ -53,7 +53,7 @@ know them ignores.
 **A subject is a series** — `(node, metric, labels)`, the same triple
 [history](history.md#model) serves points for ([0033](../decisions/0033-a-subject-is-a-series.md))
 — plus one subject per node for its own silence, `(node, silence, {})`. Every series the hub
-has stored is listed, whatever produced it and whether or not anything judges it.
+holds is listed, whatever produced it and whether or not anything judges it.
 
 **A subject is watched when a threshold is stored for it**
 ([thresholds.md](thresholds.md)). Only a watched subject can carry a level: an unwatched
@@ -246,6 +246,7 @@ Names and labels are compared byte by byte; labels are rendered as history rende
 | a node whose level is `warning` or `critical` | that level beside the node's name, marked as a series at that level is |
 | a node whose level is `ok` or `null` | nothing beside its name |
 | a node whose silence subject is `critical` | the node marked silent in the reader's language, beside its last-seen time |
+| a node the configuration no longer names | that it does not, beside its last-seen time, with a link to the page that deletes it ([node-removal.md](node-removal.md#offer)) |
 | a stale series still shown | greyed under the "no fresh data" mark whatever level it stored, as on a card ([overview](overview.md#model)); the level it stored kept on hover |
 | a series with an anomaly rank | a mark before its value and, on hover and for a screen reader, that it is unusual in the reader's language, with its usual value — the norm — in its unit, so the series the timeline's "now" leaves off past its fifth anomaly can be found ([attention.md](attention.md#order)) |
 | a series with an anomaly and no rank | no mark: it is not unusual ([anomaly](anomaly.md#model)) |

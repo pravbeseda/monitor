@@ -9,7 +9,7 @@
   ([history.md](history.md) for `/history` and for the values on `/debug`, [state.md](state.md)
   for the levels on `/debug`, [timeline.md](timeline.md) for `/timeline`,
   [overview.md](overview.md) for `/overview` and `/item`, [thresholds.md](thresholds.md) for
-  `/thresholds`); the reader's language
+  `/thresholds`, [node-removal.md](node-removal.md) for `/forget`); the reader's language
   is settled by [0008](../decisions/0008-english-repo-bilingual-ui.md) and needs nothing
   here. The JSON API is not a reader: nothing here touches it. A *hub page* below is
   any HTML page the hub serves outside `/public/`: the public pages share only the icon
@@ -88,7 +88,7 @@ zone is ([zone](#zone)); the hub only reads it.
 |---|---|
 | any hub page | a row of three tabs at the top, "Timeline", "Overview" then "All series" ("Лента", "Обзор", "Все серии"), each linking to its address with the page's language |
 | a skin's own address | that skin, its tab marked as the open one |
-| `/history`, `/thresholds` or an item's page `/item` | the tabs, none marked |
+| `/history`, `/thresholds`, `/forget` or an item's page `/item` | the tabs, none marked |
 | `/` from a browser that never clicked a tab | a redirect to `/timeline` |
 | a click on the table's tab, then `/` | a redirect to `/debug` |
 | a click on the table's tab, then `/?lang=ru` | a redirect to `/debug?lang=ru` |
@@ -122,6 +122,7 @@ zone is ([zone](#zone)); the hub only reads it.
 | the hub was upgraded, or the page's language changed | the page reloads once, whole, in the new rendering |
 | the reader uses the back button afterwards | the page they came from; refreshing added nothing to the browser's history |
 | a page whose content is a form — `/thresholds` | never refreshed: nothing on it changes on its own, and a refresh would replace what the reader typed or the refusal they are reading ([thresholds.md](thresholds.md#form)) |
+| the page that asks before deleting a node — `/forget` | never refreshed ([node-removal.md](node-removal.md#page)) |
 | text typed into the search on `/debug` and not applied | the page left as it is, focus or none, until the reader applies or clears it; then the current state |
 | a [dialog](#dialog) open over the page | the page behind it kept current, the dialog and what is typed in it untouched |
 | the hub was upgraded while a dialog or its notice is up | the reload waits for both to go |

@@ -17,9 +17,10 @@ import (
 // is delivered again on a later tick.
 var sendTimeout = 10 * time.Second
 
-// Evaluator runs the hub's evaluation pass. It is the only writer of the event log
-// (ADR 0015): silence, levels, the daily repeat and the digest are one pass on one clock,
-// never a step inside an ingest request.
+// Evaluator runs the hub's evaluation pass. Nothing else adds to the event log
+// (ADR 0015), and only the deletion of a removed node takes from it (ADR 0061): silence,
+// levels, the daily repeat and the digest are one pass on one clock, never a step inside an
+// ingest request.
 type Evaluator struct {
 	store    Store
 	notifier Notifier

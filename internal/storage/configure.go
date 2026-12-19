@@ -7,6 +7,29 @@ import (
 	"fmt"
 )
 
+// ErrNoSeries is a save for a series the hub does not hold: its node was deleted after the
+// form was read (docs/specs/node-removal.md#effects).
+var ErrNoSeries = errors.New("the hub holds no such series")
+
+// requireSeries refuses a save for a series that is gone. It runs inside the save's own
+// transaction, so a save that waited for a deletion cannot land after it (ADR 0061).
+func requireSeries(ctx context.Context, tx *sql.Tx, ref SeriesRef) error {
+	labels, err := encodeLabels(ref.Labels)
+	if err != nil {
+		return fmt.Errorf("series %s: %w", ref.Metric, err)
+	}
+	var one int
+	switch err := tx.QueryRowContext(ctx, `
+		SELECT 1 FROM series WHERE metric = ? AND node = ? AND labels = ?`,
+		ref.Metric, ref.Node, labels).Scan(&one); {
+	case errors.Is(err, sql.ErrNoRows):
+		return ErrNoSeries
+	case err != nil:
+		return fmt.Errorf("read series %s on %s: %w", ref.Metric, ref.Node, err)
+	}
+	return nil
+}
+
 // Excluded says whether the reader excluded a series from anomalies (ADR 0036).
 func (s *SQLite) Excluded(ctx context.Context, ref SeriesRef) (bool, error) {
 	labels, err := encodeLabels(ref.Labels)
@@ -28,9 +51,13 @@ func (s *SQLite) Excluded(ctx context.Context, ref SeriesRef) (bool, error) {
 // Configure stores everything the form says about one series in one transaction: what it
 // is judged by — nil clears it — and whether it is excluded from anomalies. A form states
 // the whole configuration, so neither half is ever stored without the other
-// (docs/specs/thresholds.md#saving). The Series of th is not read.
+// (docs/specs/thresholds.md#saving). The Series of th is not read. It is ErrNoSeries when the
+// hub does not hold ref.
 func (s *SQLite) Configure(ctx context.Context, ref SeriesRef, th *Threshold, exclude bool) error {
 	return s.inTransaction(ctx, "a save of "+ref.Metric+" on "+ref.Node, func(tx *sql.Tx) error {
+		if err := requireSeries(ctx, tx, ref); err != nil {
+			return err
+		}
 		changed, err := replaceThreshold(ctx, tx, ref, th)
 		if err != nil {
 			return err
@@ -48,9 +75,13 @@ func (s *SQLite) Configure(ctx context.Context, ref SeriesRef, th *Threshold, ex
 
 // ConfigureEvery replaces the threshold of every series of own's metric the hub holds — nil
 // removes it — and stores the switch of own alone, in one transaction
-// (docs/specs/thresholds.md#all). The Series of th is not read.
+// (docs/specs/thresholds.md#all). The Series of th is not read. It is ErrNoSeries when the hub
+// does not hold own.
 func (s *SQLite) ConfigureEvery(ctx context.Context, own SeriesRef, th *Threshold, exclude bool) error {
 	return s.inTransaction(ctx, "applying to every "+own.Metric, func(tx *sql.Tx) error {
+		if err := requireSeries(ctx, tx, own); err != nil {
+			return err
+		}
 		all, err := readSeries(ctx, tx, Selection{Metric: own.Metric})
 		if err != nil {
 			return err

@@ -82,7 +82,7 @@
       {{ range .Panes }}
         <section>
           <h2>{{ .Name }}{{ with .Version }} <small>{{ . }}</small>{{ end }}{{ with .Level }} <span class="{{ .Class }}">{{ .Word }}</span>{{ end }}</h2>
-          <p class="meta">{{ $.LastSeenLabel }}: {{ .LastSeen }}{{ with .Silent }} <small class="level-critical">{{ . }}</small>{{ end }}{{ with .Unwatched }} <small class="unwatched">{{ . }}</small>{{ end }}</p>
+          <p class="meta">{{ $.LastSeenLabel }}: {{ .LastSeen }}{{ with .Silent }} <small class="level-critical">{{ . }}</small>{{ end }}{{ with .Unwatched }} <small class="unwatched">{{ . }}</small>{{ end }}{{ with .Removed }} <small class="unwatched">{{ . }}</small>{{ end }}{{ with .ForgetURL }} <small><a href="{{ . }}">{{ $.ForgetLabel }}</a></small>{{ end }}</p>
           {{ with .Empty }}<p class="meta">{{ . }}</p>{{ end }}
           {{ if .Rows }}
             <div class="scroll">

@@ -11,6 +11,7 @@ func value(v float64) *float64 { return &v }
 
 func save(t *testing.T, db *SQLite, th Threshold) {
 	t.Helper()
+	hold(t, db, th.Series)
 	if err := db.Configure(context.Background(), th.Series, &th, false); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}

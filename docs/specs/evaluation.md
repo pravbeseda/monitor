@@ -410,7 +410,8 @@ occurrence, because that is the day it speaks for. On a database that has never 
 
 `since` and `last_notified_at` above are concepts, not columns. What must survive a
 restart: each subject's configuration and level, when it reached it, and when it was last
-notified about; an append-only log of transitions carrying the value that produced each
+notified about; a log of transitions, only ever added to until its node is deleted
+([node-removal.md](node-removal.md)), carrying the value that produced each
 one and that value's notes, which is the event stream skins subscribe to
 ([0001](../decisions/0001-semantic-core-and-skins.md)); and how far the digest window has
 closed, which is the hub's first start time until a tick crosses `digest.at` and that
@@ -440,7 +441,7 @@ rows about the file are about the first tick after a restart with a changed file
 | `silence_after` widened while a node is silent-critical | the next tick finds its quiet inside the new window and recovers it |
 | a sensor interval lowered while the agent still holds the old one | `stale_after` shrinks first, so healthy subjects may freeze for up to one configuration delivery ([ingest](ingest.md#configuration-delivery)) |
 | the node's longest sensor interval changed, or the sensor that held it switched off | every series of that node naming no sensor is aged by the new bound from the next tick on, which may freeze one or thaw one, though nothing about those series changed |
-| a node removed from the file | no subjects for it: its stored levels are left untouched and never evaluated, and no recovery is notified |
+| a node removed from the file | no subjects for it: its stored levels are left untouched and never evaluated, and no recovery is notified; they go when a reader deletes the node ([node-removal.md](node-removal.md)) |
 
 ### Startup validation
 

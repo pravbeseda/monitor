@@ -120,7 +120,8 @@ these that applies:
    series that ends one closes it with the tick's instant and the value.
 
 A series of a node the configuration no longer names is not judged, and its record is left
-as it is until the node is named again. A node's silence has no value and no record. A tick
+as it is until the node is named again or a reader deletes it
+([node removal](node-removal.md)). A node's silence has no value and no record. A tick
 that cannot read the norms records nothing about anomalies; the next one judges again. The
 record is never read by a message or the digest. It is seen on the timeline
 ([timeline](timeline.md#changes)): a start as "unusual" with its value and band, an end as
