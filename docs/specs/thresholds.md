@@ -84,6 +84,8 @@ threshold unless one is stored already; a series seeded before, or whose thresho
 of this build or a later one changed, is not seeded again. The hub does not
 remember a declaration between requests, as it remembers a name: a series is seeded only
 by a request that carries both. From then on the threshold is the page's like any other.
+Deleting a removed node takes its thresholds, its exclusions and the fact that its series
+were seeded with it ([node removal](node-removal.md#effects)).
 
 A save changes a series' threshold when it stores one or removes one that was stored; a
 save that only turns the switch, on a series with no threshold, changes nothing and leaves
@@ -127,7 +129,7 @@ One row = one test. Anchors: `spec: thresholds.md#<heading>`.
 | any series | one switch saying the series is marked as unusual when it is, on unless the series is excluded; off, the form says `exclude`, not nothing |
 | a series whose stored threshold this build cannot read | the switch as stored: an exclusion is read on its own |
 | any series the hub has values for | the same form, whatever the metric: nothing about it is particular to disks |
-| a series the hub has never stored | `404` as a page: a threshold is set on something that reports |
+| a series the hub does not hold — never stored, or its node deleted | `404` as a page: a threshold is set on something that reports |
 | a series of a node the file no longer names | the form as ever, saying the series is not judged while its node is not configured |
 | a series whose stored threshold this build cannot read | the form, with the unreadable values blank and a line saying the stored configuration could not be read and saving will replace it |
 | the page at any time | never refreshed under the reader, typing or not: nothing on a form changes by itself, and a refresh would replace what they typed — or the refusal they are reading — with the stored configuration ([web.md](web.md#live)) |
@@ -162,7 +164,7 @@ One row = one test. Anchors: `spec: thresholds.md#<heading>`.
 | a `_pct` value written `12%`, a `_bytes` value written `36h`, a `_seconds` value written `10GB`, or any value with a unit the metric does not take | refused, naming the field; nothing is stored |
 | `critical` not strictly beyond `warning` in the chosen direction | refused, naming both fields; nothing is stored |
 | a direction that is neither `below` nor `above` | refused; nothing is stored |
-| a save for a series the hub has never stored | `404`; nothing is stored |
+| a save for a series the hub does not hold, one deleted while the form was open among them | `404`; nothing is stored |
 | a save whose `Origin` is another site, or a cross-site form post | refused as a page before anything is read, whatever address it names and whether or not that series exists; nothing is stored |
 | a save with no `Origin` at all — an old browser, a hand-made request | refused the same way: the form's own saves always carry one |
 | the switch turned off | the series is excluded: from the next answer on it carries no anomaly, and from the next tick the timeline shows it as unusual no more; the hours it already was keep their colour ([anomaly](anomaly.md#record)) |
@@ -229,7 +231,7 @@ own address.
 | a fifth series stored between the list and "Confirm" | changed too |
 | a series appearing after "Confirm" | not changed: seeded by its sensor's default, if it declares one |
 | either post from another site, or with no `Origin` | refused as a save is, before anything is read |
-| either post for a series the hub has never stored | `404`; nothing stored |
+| either post for a series the hub does not hold | `404`; nothing stored |
 | the list reloaded — the browser sends the post again | the list again; nothing stored |
 | the page after "Confirm" reloaded | nothing stored twice: the answer is a redirect |
 | the page with the list, left open | never refreshed under the reader ([web.md](web.md#live)) |
@@ -258,7 +260,8 @@ own address.
   event is written by a save, by a confirmation, or by seeding.
 - A threshold is written by the form, by a confirmation, or by seeding, and by nothing
   else; seeding never replaces a stored threshold, and never touches a series seeded
-  before or whose threshold a save of this build changed.
+  before or whose threshold a save of this build changed, unless its node was deleted since
+  ([node removal](node-removal.md#effects)).
 - A page never shows a threshold it did not read from the store, so two readers see the
   same numbers — the values a reader typed, redrawn with a refusal or above "Confirm" or
   drawn as a line while typing, apart.

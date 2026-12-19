@@ -285,7 +285,7 @@ on a node still reporting others.
 | a hub no node has reported to | an empty left pane, the filters at zero, and the line saying no node has reported on the right |
 | every node showing no series | every node on the left, the first one's line and reason on the right |
 | `&lang=ru` | kept by every link, the entries on the left, the filters and the search included |
-| the line of a node | its name and agent version, its last report once with its zone, and its level, silence and unwatched count ([state](state.md#page)) |
+| the line of a node | its name and agent version, its last report once with its zone, its level, silence and unwatched count, and, when the file no longer names it, that it does not ([state](state.md#page)) |
 | the hub's own version | once, at the top of the page |
 | a narrow screen | the left pane above the right one, nothing cut off |
 

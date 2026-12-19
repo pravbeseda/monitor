@@ -20,6 +20,7 @@ type Store interface {
 	Snapshots
 	ThresholdStore
 	EventLog
+	NodeRemover
 }
 
 // NameReader is where a page reads what the sensors call their metrics
@@ -48,6 +49,7 @@ func Routes(cfg *config.Config, store Store, norms NormReader, now func() time.T
 	mux.Handle("GET /{$}", Root())
 	mux.Handle("GET /timeline", Timeline(current, store, targetOf(cfg)))
 	mux.Handle("GET /debug", Debug(current))
+	mux.Handle("/forget", Forget(current, store))
 	mux.Handle("GET /public/", Public())
 
 	read := reader(cfg, store, now)

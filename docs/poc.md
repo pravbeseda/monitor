@@ -177,7 +177,9 @@ rest are recorded here, which is where they belong.
    value behind the `Notifier` interface.
 7. **Retention** — keep every raw point; no downsampling is written. Tens of megabytes a year
    grows slower than storage gets cheaper, aggregation is irreversible, and a long series is
-   what makes trends work. When it does become a problem it gets its own ADR. A daily
+   what makes trends work. When it does become a problem it gets its own ADR. The one thing
+   deleted is a node taken out of the file, whole and only when a reader asks
+   ([0061](decisions/0061-a-removed-node-is-deleted-by-hand.md)). A daily
    snapshot of the database, encrypted and kept off the host, guards the history against the
    likelier accident: what it must be is [hub-backup-requirements.md](hub-backup-requirements.md),
    and why the host's provisioning takes it is

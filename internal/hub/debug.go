@@ -36,6 +36,7 @@ type debugView struct {
 	Empty          string
 	NothingWatched string
 	LastSeenLabel  string
+	ForgetLabel    string
 	GeneralLabel   string
 	ValueLabel     string
 	ThresholdLabel string
@@ -100,6 +101,10 @@ type nodeView struct {
 	// Unwatched says how many of this node's series nobody has given a threshold, so a
 	// series left unconfigured is visible rather than quietly unjudged (ADR 0032).
 	Unwatched string
+	// Removed says the configuration no longer names the node, and ForgetURL addresses the
+	// page that deletes it (docs/specs/node-removal.md#offer); both empty for any other.
+	Removed   string
+	ForgetURL string
 	// Rows are the series without labels; the labelled ones are gathered in Matrices.
 	Rows     []rowView
 	Matrices []matrixView
@@ -207,6 +212,7 @@ func debugOf(printer *i18n.Printer, current state.State, query debugQuery) debug
 		shell:          shellOf(printer, "page.title", "debug", lang),
 		Version:        version.Current,
 		LastSeenLabel:  printer.T("node.last_seen"),
+		ForgetLabel:    printer.T("node.forget"),
 		GeneralLabel:   printer.T("group.general"),
 		ValueLabel:     printer.T("table.free"),
 		ThresholdLabel: printer.T("table.threshold"),
@@ -228,7 +234,7 @@ func debugOf(printer *i18n.Printer, current state.State, query debugQuery) debug
 	nodes := make([]debugNode, 0, len(current.Nodes))
 	var every []seriesRow
 	for _, reported := range current.Nodes {
-		node := debugNode{view: nodeLineOf(printer, reported, silent[reported.Node])}
+		node := debugNode{view: nodeLineOf(printer, reported, silent[reported.Node], lang)}
 		for _, row := range rows[reported.Node] {
 			if !unplugged(row.stale, row.labels) {
 				node.shown = append(node.shown, row)
@@ -281,7 +287,7 @@ func debugOf(printer *i18n.Printer, current state.State, query debugQuery) debug
 }
 
 // nodeLineOf is what stands beside a node's name, before its series are drawn.
-func nodeLineOf(printer *i18n.Printer, reported state.Node, silent bool) nodeView {
+func nodeLineOf(printer *i18n.Printer, reported state.Node, silent bool, lang string) nodeView {
 	node := nodeView{
 		Name:     reported.Node,
 		Version:  reported.AgentVersion,
@@ -295,6 +301,9 @@ func nodeLineOf(printer *i18n.Printer, reported state.Node, silent bool) nodeVie
 	}
 	if reported.Unwatched > 0 {
 		node.Unwatched = fmt.Sprintf(printer.T("node.unwatched"), reported.Unwatched)
+	}
+	if !reported.Configured {
+		node.Removed, node.ForgetURL = printer.T("node.removed"), forgetLink(reported.Node, lang)
 	}
 	return node
 }

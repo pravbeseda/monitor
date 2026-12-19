@@ -15,8 +15,22 @@ func excluded(t *testing.T, db *SQLite, ref SeriesRef) bool {
 	return got
 }
 
+// hold makes the hub hold ref, if it does not yet: a save is refused for any other series.
+func hold(t *testing.T, db *SQLite, ref SeriesRef) {
+	t.Helper()
+	labels, err := encodeLabels(ref.Labels)
+	if err != nil {
+		t.Fatalf("encodeLabels: %v", err)
+	}
+	if _, err := db.db.Exec(`INSERT INTO series (metric, node, labels, last_ts) VALUES (?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`, ref.Metric, ref.Node, labels, formatTime(collected)); err != nil {
+		t.Fatalf("hold %s of %s: %v", ref.Metric, ref.Node, err)
+	}
+}
+
 func configure(t *testing.T, db *SQLite, ref SeriesRef, th *Threshold, exclude bool) {
 	t.Helper()
+	hold(t, db, ref)
 	if err := db.Configure(context.Background(), ref, th, exclude); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}

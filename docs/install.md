@@ -579,6 +579,11 @@ sudo rm /Library/LaunchDaemons/io.github.pravbeseda.monitor-agent.plist \
     /usr/local/bin/monitor-agent /usr/local/etc/monitor/agent.env /var/log/monitor-agent.log
 ```
 
+Then take the node out of the hub: remove its entry from `hub.yaml` and its token from
+`hub.env`, and restart the hub. Its history stays, listed under "All series" as a node the
+configuration no longer names; the link on its line there leads to the page that deletes it for good
+([specs/node-removal.md](specs/node-removal.md)).
+
 The hub host, the same way — its update timer first, when it has one, or the timer could
 install the hub again in between:
 

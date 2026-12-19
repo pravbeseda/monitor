@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"log/slog"
 	"maps"
@@ -259,6 +260,11 @@ func save(w http.ResponseWriter, r *http.Request, store ThresholdStore, reader h
 		err = store.ConfigureEvery(r.Context(), ref, th, exclude)
 	default:
 		err = store.Configure(r.Context(), ref, th, exclude)
+	}
+	// The series was there when the page was asked for and its node has been deleted since.
+	if errors.Is(err, storage.ErrNoSeries) {
+		http.Error(w, printer.T("error.unknown_series"), http.StatusNotFound)
+		return
 	}
 	if err != nil {
 		slog.Error("save a configuration", "node", ref.Node, "metric", ref.Metric, "error", err)

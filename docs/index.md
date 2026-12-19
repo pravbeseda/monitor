@@ -54,7 +54,7 @@ One decision per file, each stating what was rejected and why. New records start
 | [0028](decisions/0028-agents-follow-a-target-the-hub-serves.md) | Agents follow a target the hub serves under `/api/v1/agent/` | accepted |
 | [0029](decisions/0029-pages-refresh-by-fetching-their-own-address.md) | Pages refresh themselves by fetching their own address | accepted, amended by [0059](decisions/0059-all-series-is-two-panes-and-settings-a-dialog.md) |
 | [0030](decisions/0030-the-state-api-reports-the-stored-verdict.md) | The State API reports the verdict evaluation stored | accepted, amended by [0033](decisions/0033-a-subject-is-a-series.md) and [0036](decisions/0036-an-anomaly-is-a-value-outside-its-weeks-band.md) |
-| [0031](decisions/0031-a-table-of-series.md) | A table of series beside the measurements | accepted, amended by [0033](decisions/0033-a-subject-is-a-series.md) and [0060](decisions/0060-a-measurement-may-carry-notes.md) |
+| [0031](decisions/0031-a-table-of-series.md) | A table of series beside the measurements | accepted, amended by [0033](decisions/0033-a-subject-is-a-series.md), [0060](decisions/0060-a-measurement-may-carry-notes.md) and [0061](decisions/0061-a-removed-node-is-deleted-by-hand.md) |
 | [0032](decisions/0032-thresholds-are-set-in-the-interface.md) | Thresholds are set in the interface and stored with the data | accepted, amended by [0052](decisions/0052-a-sensor-declares-default-thresholds-seeded-once.md) |
 | [0033](decisions/0033-a-subject-is-a-series.md) | A subject is a series, and a threshold is one comparison per level | accepted, amended by [0034](decisions/0034-a-series-without-a-sensor-still-ages.md) |
 | [0034](decisions/0034-a-series-without-a-sensor-still-ages.md) | A series that names no sensor ages by its node's longest interval | accepted |
@@ -75,7 +75,7 @@ One decision per file, each stating what was rejected and why. New records start
 | [0049](decisions/0049-a-backup-job-reports-through-a-status-file.md) | A backup job reports through a status file the agent reads | accepted |
 | [0050](decisions/0050-macos-means-apple-silicon.md) | A macOS node is an Apple Silicon Mac; Intel Macs are not supported | accepted |
 | [0051](decisions/0051-a-sensor-groups-its-family-by-a-label.md) | A sensor groups its family by a label; the skin draws each group as a panel | accepted |
-| [0052](decisions/0052-a-sensor-declares-default-thresholds-seeded-once.md) | A sensor declares default thresholds, and the hub seeds each series with them once; the form applies one threshold to every series of a metric | accepted |
+| [0052](decisions/0052-a-sensor-declares-default-thresholds-seeded-once.md) | A sensor declares default thresholds, and the hub seeds each series with them once; the form applies one threshold to every series of a metric | accepted, amended by [0061](decisions/0061-a-removed-node-is-deleted-by-hand.md) |
 | [0053](decisions/0053-a-computer-card-is-lines-on-a-shared-scale.md) | A computer's card is a fixed set of lines on a scale its section shares: band, norm, thresholds and a dot for now | accepted, amended by [0054](decisions/0054-the-backup-line-gathers-the-backup-families.md), [0055](decisions/0055-a-computer-card-line-is-its-values.md), [0057](decisions/0057-sites-are-a-sortable-table.md) |
 | [0054](decisions/0054-the-backup-line-gathers-the-backup-families.md) | A computer card's backup line gathers the backup families' series and says their marks | accepted |
 | [0055](decisions/0055-a-computer-card-line-is-its-values.md) | A computer card's line is its name and its values, nothing drawn between; four cards to a row | accepted, amended by [0057](decisions/0057-sites-are-a-sortable-table.md) |
@@ -84,6 +84,7 @@ One decision per file, each stating what was rejected and why. New records start
 | [0058](decisions/0058-a-computers-page-is-tiles.md) | A computer's page is tiles, a line only where a trend says something: a volume over 10 days, the rest over a day | accepted |
 | [0059](decisions/0059-all-series-is-two-panes-and-settings-a-dialog.md) | All series is two panes, and a series' settings open in a dialog from any hub page | accepted |
 | [0060](decisions/0060-a-measurement-may-carry-notes.md) | A measurement may carry notes, kept with its series' newest value and the events it produces, never in history: the failed units a count names | accepted |
+| [0061](decisions/0061-a-removed-node-is-deleted-by-hand.md) | A node the file no longer names is deleted with its history only when a reader asks, on a page of its own | accepted |
 
 ## Behaviour specs
 
@@ -113,6 +114,7 @@ can see ([ADR 0017](decisions/0017-one-spec-and-decision-gates.md)). New specs s
 | [overview.md](specs/overview.md) | `/overview` and `/item`: a card per server and service with its telling numbers, the sites as one sortable table, and a page per item with every series on a tile for a computer, charted for a site or a service, or gathered in its group's panel, beside its changes | approved |
 | [metric-names.md](specs/metric-names.md) | What a sensor declares its metrics and their families are called and the label each family is grouped by, and how every page and message names a series by it | approved |
 | [thresholds.md](specs/thresholds.md) | The page that sets what a series is judged by — what may be stored as a threshold, whether it may be shown as unusual, the defaults a sensor declares and how they are seeded, and applying one threshold to every series of a metric | approved |
+| [node-removal.md](specs/node-removal.md) | Deleting a node the file no longer names, with its whole history: where it is offered, the page that asks, and what is gone afterwards | approved |
 | [release.md](specs/release.md) | How a merge tags itself, what a tag publishes, how a release is signed, and how an artifact is checked | approved |
 | [installer.md](specs/installer.md) | One command that installs or upgrades a hub or an agent from a signed release, the hub following the version its host names, and an agent following the one the hub names | approved |
 | [deployment.md](specs/deployment.md) | The install layout, the units — the hub's and the agents' update timers among them — and what `install-agent.sh` does to a node | approved |

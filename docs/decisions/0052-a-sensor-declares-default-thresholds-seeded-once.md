@@ -1,6 +1,7 @@
 # 0052. A sensor declares default thresholds, and the hub seeds each series with them once
 
-- **Status:** accepted
+- **Status:** accepted; amended by [0061](0061-a-removed-node-is-deleted-by-hand.md) — a node
+  deleted and reporting again has its series seeded anew
 - **Date:** 2026-11-03
 - **Source:** [2026-11-03 default thresholds](../log/2026-11-03-default-thresholds.md),
   [0048](0048-a-sensor-names-its-metrics.md), [0051](0051-a-sensor-groups-its-family-by-a-label.md)

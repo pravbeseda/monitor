@@ -73,7 +73,8 @@ type NormReader interface {
 
 // ReadState builds the state from one consistent read of storage, resolving each node as
 // evaluation does, so the two cannot disagree about which subjects exist or are fresh. The
-// norms are read beside it: their period ended a day before, so no write can race them.
+// norms are read beside it: their period ended a day before, so no write can race them, and a
+// node deleted in between is one the file no longer names, whose stale series carry none.
 func ReadState(store Snapshots, targets func(node string) (evaluate.Target, bool), norms NormReader, now func() time.Time) StateReader {
 	return func(ctx context.Context) (state.State, error) {
 		snap, err := store.Snapshot(ctx, nil)
