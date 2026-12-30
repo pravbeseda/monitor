@@ -82,12 +82,24 @@ What the hub did not accept is kept in memory and resent with the next tick, cap
 spends a week off the network. Measurements carry their collection time, so a late batch
 lands in the right place in history.
 
+The hub refuses a request body over 1 MiB ([ingest.md](ingest.md#validation)), and a full
+buffer of disk readings is about 1.5 MB. A batch that does not fit in one request is posted in
+parts, one after another in the same tick, those collected last first. The hub judges a series
+by its newest value, and this order puts that value in the first part that carries the series,
+so an evaluation between two parts does not take an older reading for the present one. Two
+cases escape it: a clock set back while the batch was kept, and a part the hub refused, whose
+readings it never gets.
+
 | State | Hub answer | Behaviour |
 |---|---|---|
 | a batch was sent | 200 | the batch is dropped: it is stored |
 | a batch was sent | 4xx | logged and dropped — a rejected shape will not become valid by waiting |
 | a batch was sent | 429 | kept, and retried on the next tick |
 | a batch was sent | 5xx, timeout or no network | kept, and retried on the next tick |
+| a batch too large for one request was collected or kept | 200 to every part | every measurement arrives in the same tick, in as few requests as hold it, none over 1 MiB, those collected last first |
+| a batch is being posted in parts | 429, 5xx, timeout or no network for one part | no further part is posted this tick; that part and the unposted ones are kept and retried on the next tick, the accepted ones are not sent again |
+| a batch is being posted in parts | another 4xx for one part | that part alone is logged and dropped; the parts after it are still posted this tick |
+| a batch holds a measurement too large for a request of its own | 413 to that one | it is posted alone and dropped alone; those collected before and after it arrive in the same tick |
 | a batch is being kept | the buffer is full (10 000 measurements) | the oldest are dropped first |
 | the agent restarts | — | the buffer is lost: it lives in memory only |
 
@@ -99,6 +111,8 @@ lands in the right place in history.
 | any | `config` with a different `config_version` | it replaces the current one wholesale and takes effect from the next tick |
 | any | a response field the agent does not know | ignored |
 | any | a configuration it cannot parse | the working one is kept and the failure logged |
+| a batch is being posted in parts | `config` in the answer to one part | the parts after it name the new `config_version`, so it is delivered once |
+| a batch is being posted in parts | a configuration it cannot parse in the answer to one part | the parts after it are posted all the same |
 | the configuration changes the base tick | applied | the new tick starts after the current one ends |
 | the configuration disables the only sensor | applied | the agent keeps ticking: the heartbeat is the point |
 | the configuration no longer enables a sensor that holds something between collections — open logs | applied | the sensor releases it, since nothing calls it any more to notice ([site-traffic.md](site-traffic.md#rotation)) |
@@ -107,7 +121,8 @@ lands in the right place in history.
 
 - The agent merges nothing: the hub sends a resolved configuration and the agent replaces
   what it holds ([0010](../decisions/0010-agent-configuration.md)).
-- Every tick sends exactly one request, whether or not any sensor had something to say.
+- Every tick sends a request, whether or not any sensor had something to say, and more than
+  one only when its measurements do not fit in one.
 - A sensor never blocks the tick: each collection is given half the base tick, and what
   has not answered by then is left behind. A collection stuck in a system call keeps
   running until the kernel answers it, but nothing waits for it.

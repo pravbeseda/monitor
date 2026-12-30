@@ -390,6 +390,10 @@ and not excluded; and "open" means the record holds the series unusual.
   excludes it on its page.
 - **A series whose spikes are rare** — rarer than 1% of its points — ranks at every such
   spike beyond twice the band. That is what the band is for.
+- **A node back from more than a day offline with more than one request holds** posts its
+  batch in parts, those collected last first ([agent](agent.md#delivering)). A tick between two
+  parts reads a norm that still lacks the older days and keeps it until the hour ends, so it
+  can open a record, or withdraw one, that the whole batch would not have.
 - **A flat series at a small value** — two-decimal data sitting at 0.4 all week — has a floor
   of 0.004, so a single step of 0.01 ranks. Real load and memory do not sit still; a series
   that does is unusual when it moves.

@@ -265,6 +265,9 @@ installer resolves it ([installer.md](installer.md#answering-a-follow-run-for-th
 - **Config changed while the agent was offline**: the next request carries the old
   version and the response delivers the new config — within one base tick of the agent
   returning ([0010](../decisions/0010-agent-configuration.md)).
+- **A batch over the body cap**: the agent posts it in parts, those collected last first
+  ([agent.md](agent.md#delivering)). Each part is a request like any other, stored or refused
+  on its own, and counts toward the rate limit.
 - **Hub restart**: all state that ingest depends on (tokens, config versions, manifests,
   last-seen) is in storage or the config file, never only in memory.
 - **Newer agent, older hub**: unknown request fields are ignored; the agent must likewise

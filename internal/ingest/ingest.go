@@ -24,10 +24,7 @@ import (
 	"github.com/pravbeseda/monitor/internal/storage"
 )
 
-const (
-	maxBodyBytes      = 1 << 20 // 1 MiB
-	requestsPerMinute = 60
-)
+const requestsPerMinute = 60
 
 // Handler validates shape, not meaning: whether a value crosses a threshold is the
 // evaluation engine's business.
@@ -154,7 +151,7 @@ func authenticate(cfg *config.Config, r *http.Request) (config.Node, bool) {
 }
 
 func decode(w http.ResponseWriter, r *http.Request) (api.Request, int, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, api.MaxBodyBytes)
 
 	var req api.Request
 	body := json.NewDecoder(r.Body)
