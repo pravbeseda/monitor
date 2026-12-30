@@ -516,3 +516,21 @@ func TestRefusesASensorNameThatIsNotAnID(t *testing.T) {
 		}
 	}
 }
+
+// spec: ingest.md#response — a parameter the file sets rides in its sensor's entry; one it
+// does not set is absent.
+func TestJournalLineRidesInTheSensorsEntry(t *testing.T) {
+	for set, want := range map[string]string{
+		"": `"systemd":{"enabled":true,"interval":"15m"}`,
+		"    sensors:\n      systemd: { journal_line: true }\n": `"systemd":{"enabled":true,"interval":"15m","journal_line":true}`,
+	} {
+		t.Setenv("MONITOR_TOKEN_SERVER_B", serverB)
+		cfg := loadConfig(t, "nodes:\n  server-b:\n    class: server\n    token_env: MONITOR_TOKEN_SERVER_B\n"+set)
+		h := ingest.NewHandler(cfg, &spy{}, func() time.Time { return received })
+		body := post(t, h, "Bearer "+serverB, `{"node": "server-b", "agent_version": "0.1.0", "config_version": "",
+			"ts": "2026-08-28T10:00:00Z", "manifest": [], "measurements": []}`).Body.String()
+		if !strings.Contains(body, want) {
+			t.Errorf("with %q the hub answered %s, want %s", set, body, want)
+		}
+	}
+}

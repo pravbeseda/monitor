@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/pravbeseda/monitor/internal/evaluate"
@@ -153,6 +154,7 @@ func intervalWritten(layers []map[string]fileSensor, sensor string) bool {
 func sensorSettings(profile []string, layers ...map[string]fileSensor) (map[string]Sensor, error) {
 	intervals := map[string]string{}
 	enabled := map[string]bool{}
+	journalLine := map[string]bool{}
 	for _, layer := range layers {
 		for _, sensor := range sorted(layer) {
 			if layer[sensor].Interval != "" {
@@ -160,6 +162,10 @@ func sensorSettings(profile []string, layers ...map[string]fileSensor) (map[stri
 			}
 			if on := layer[sensor].Enabled; on != nil {
 				enabled[sensor] = *on
+			}
+			// validateJournalLine let nothing but a boolean through.
+			if written := layer[sensor].JournalLine; written.Kind != 0 {
+				journalLine[sensor], _ = strconv.ParseBool(written.Value)
 			}
 		}
 	}
@@ -179,7 +185,7 @@ func sensorSettings(profile []string, layers ...map[string]fileSensor) (map[stri
 			return nil, err
 		}
 		on, set := enabled[sensor]
-		out[sensor] = Sensor{Enabled: !set || on, Interval: interval}
+		out[sensor] = Sensor{Enabled: !set || on, Interval: interval, JournalLine: journalLine[sensor]}
 	}
 	return out, nil
 }
@@ -192,8 +198,9 @@ func version(a Agent) (string, error) {
 		Interval string `json:"interval"`
 		// Empty for every sensor without parameters, so a release that adds them leaves
 		// those configurations' versions as they were.
-		Node  string `json:"node,omitempty"`
-		Sites []Site `json:"sites,omitempty"`
+		Node        string `json:"node,omitempty"`
+		Sites       []Site `json:"sites,omitempty"`
+		JournalLine bool   `json:"journal_line,omitempty"`
 	}
 	payload := struct {
 		BaseTick    string                `json:"base_tick"`
@@ -209,6 +216,7 @@ func version(a Agent) (string, error) {
 	for name, sensor := range a.Sensors {
 		payload.Sensors[name] = sensorJSON{
 			Enabled: sensor.Enabled, Interval: sensor.Interval.String(), Node: sensor.Node, Sites: sensor.Sites,
+			JournalLine: sensor.JournalLine,
 		}
 	}
 

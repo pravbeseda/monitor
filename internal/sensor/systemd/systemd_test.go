@@ -25,6 +25,13 @@ type fake struct {
 	listErr error
 	// cancel makes listing the units outlast the collection's deadline.
 	cancel context.CancelFunc
+	// written and broken are what reading a unit's journal answers, by unit name, and slow
+	// makes it answer only when its time is up.
+	written map[string][]string
+	broken  map[string]error
+	slow    bool
+	// read lists the units whose journal was read.
+	read *[]string
 }
 
 func (f fake) Booted() bool { return f.booted }
@@ -39,9 +46,24 @@ func (f fake) ListFailed(ctx context.Context) ([]systemd.Unit, error) {
 	return f.units, f.listErr
 }
 
+func (f fake) Written(ctx context.Context, unit systemd.Unit) ([]string, error) {
+	if f.read != nil {
+		*f.read = append(*f.read, unit.Name)
+	}
+	if f.slow {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return f.written[unit.Name], f.broken[unit.Name]
+}
+
+func off() bool { return false }
+
+func on() bool { return true }
+
 func collect(t *testing.T, source systemd.Source) []float64 {
 	t.Helper()
-	got, err := systemd.New(source, func() time.Time { return collected }).Collect(context.Background())
+	got, err := systemd.New(source, off, func() time.Time { return collected }).Collect(context.Background())
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -71,7 +93,7 @@ func TestCollectCountsFailedUnits(t *testing.T) {
 
 // spec: host-sensors.md#failed-units — systemd that does not answer is an error, never a zero.
 func TestCollectFailsWhenSystemdDoesNotAnswer(t *testing.T) {
-	s := systemd.New(fake{booted: true, err: context.DeadlineExceeded}, time.Now)
+	s := systemd.New(fake{booted: true, err: context.DeadlineExceeded}, off, time.Now)
 	got, err := s.Collect(context.Background())
 	if !errors.Is(err, context.DeadlineExceeded) || len(got) != 0 {
 		t.Fatalf("got %v, %v; want no measurements and the deadline error", got, err)
@@ -88,7 +110,7 @@ func TestCollectIsQuietWithoutSystemd(t *testing.T) {
 // spec: host-sensors.md#applicability — applicable exactly where systemd booted the machine.
 func TestManifestEntry(t *testing.T) {
 	for _, booted := range []bool{true, false} {
-		s := systemd.New(fake{booted: booted}, time.Now)
+		s := systemd.New(fake{booted: booted}, off, time.Now)
 		if s.Name() != "systemd" || s.Applicable() != booted {
 			t.Errorf("booted %v: manifest = %q/%v", booted, s.Name(), s.Applicable())
 		}
@@ -98,7 +120,7 @@ func TestManifestEntry(t *testing.T) {
 // notesOf collects from source and returns the count and the notes it came with.
 func notesOf(t *testing.T, source systemd.Source) (float64, []string, error) {
 	t.Helper()
-	got, err := systemd.New(source, func() time.Time { return collected }).Collect(context.Background())
+	got, err := systemd.New(source, off, func() time.Time { return collected }).Collect(context.Background())
 	if len(got) != 1 {
 		t.Fatalf("Collect = %+v, %v; want the count", got, err)
 	}
@@ -184,7 +206,7 @@ func TestCollectKeepsTheCountWhenTheUnitsCannotBeRead(t *testing.T) {
 func TestCollectFailsWhenTheUnitsOutlastTheCollection(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	got, err := systemd.New(fake{booted: true, failed: 2, cancel: cancel}, time.Now).Collect(ctx)
+	got, err := systemd.New(fake{booted: true, failed: 2, cancel: cancel}, off, time.Now).Collect(ctx)
 	if !errors.Is(err, context.Canceled) || len(got) != 0 {
 		t.Fatalf("got %v, %v; want no measurements and the cancellation", got, err)
 	}

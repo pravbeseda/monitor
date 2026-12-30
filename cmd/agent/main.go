@@ -81,7 +81,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 
-	// These sensors read what the hub last delivered — the allow-list, the sites — so they
+	// These sensors read what the hub last delivered — the allow-list, the sites, journal_line — so they
 	// close over the agent that is built from them.
 	var running *agent.Agent
 	volumes := disk.New(disk.System(), func() disk.Settings {
@@ -102,7 +102,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 			load.New(load.System(), time.Now),
 			memory.New(memory.System(), time.Now),
 			uptime.New(uptime.System(), time.Now),
-			systemd.New(systemd.System(), time.Now),
+			systemd.New(systemd.System(), func() bool { return running.JournalLine(systemd.Name) }, time.Now),
 			timemachine.New(timemachine.System(), time.Now),
 			backup.New(backup.SystemDirectory(), time.Now),
 			traffic,

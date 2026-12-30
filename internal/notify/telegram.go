@@ -111,10 +111,15 @@ func utf16Units(text string) int {
 }
 
 func (t Telegram) sendOne(ctx context.Context, text string) error {
+	type preview struct {
+		Disabled bool `json:"is_disabled"`
+	}
+	// No preview: a note may hold an address, and Telegram would fetch it (ADR 0063).
 	body, err := json.Marshal(struct {
-		ChatID string `json:"chat_id"`
-		Text   string `json:"text"`
-	}{ChatID: t.ChatID, Text: text})
+		ChatID  string  `json:"chat_id"`
+		Text    string  `json:"text"`
+		Preview preview `json:"link_preview_options"`
+	}{ChatID: t.ChatID, Text: text, Preview: preview{Disabled: true}})
 	if err != nil {
 		return fmt.Errorf("encode a telegram message: %w", err)
 	}

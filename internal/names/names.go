@@ -125,10 +125,17 @@ func ValidLine(text string, maxLength int) bool {
 	if strings.TrimSpace(text) == "" || !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxLength {
 		return false
 	}
-	for _, r := range text {
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
-			return false
-		}
-	}
-	return true
+	return !strings.ContainsFunc(text, breaksALine)
+}
+
+// OneLine makes any text one ValidLine accepts, its length and emptiness apart: every run of
+// white space and of the characters a line may not hold becomes one space.
+func OneLine(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToValidUTF8(text, "\uFFFD"), func(r rune) bool {
+		return unicode.IsSpace(r) || breaksALine(r)
+	}), " ")
+}
+
+func breaksALine(r rune) bool {
+	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
 }

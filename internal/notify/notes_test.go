@@ -155,3 +155,29 @@ func TestARefusedPartFailsTheWholeSend(t *testing.T) {
 		t.Fatalf("sent %d part(s) before the refusal and %d in all; want the first part again at the start of the retry", first, len(sent))
 	}
 }
+
+// spec: evaluation.md#messages — a note may hold a web address, so Telegram is asked not to
+// fetch one for a preview.
+func TestTheTelegramChannelAsksForNoPreview(t *testing.T) {
+	var body struct {
+		Text    string
+		Preview struct {
+			Disabled bool `json:"is_disabled"`
+		} `json:"link_preview_options"`
+	}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer api.Close()
+
+	const address = "https://hub.example.com/ping"
+	channel := notify.Telegram{Token: "t", ChatID: "1", Locale: i18n.English, API: api.URL}
+	if err := channel.Notify(context.Background(), failedUnits("a.service (exit-code): GET "+address)); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if !body.Preview.Disabled || !strings.Contains(body.Text, address) {
+		t.Errorf("sent %+v, want the address as text and no preview", body)
+	}
+}

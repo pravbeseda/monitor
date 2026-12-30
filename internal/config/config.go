@@ -28,6 +28,8 @@ type Sensor struct {
 	Node string
 	// Sites are access_log's: the sites the host serves.
 	Sites []Site
+	// JournalLine is systemd's: a failed unit's note goes on with the last line it wrote.
+	JournalLine bool
 }
 
 // Agent is the flat configuration an agent applies: the hub resolves the layers, the

@@ -331,6 +331,7 @@ its notes, verbatim but for the quoting below.
 | `channel: telegram` | one message per notification to the configured chat, unless the text is longer than one message holds |
 | `channel: telegram`, a text longer than Telegram's 4 096 UTF-16 units — a digest of many entries, or one with long notes | sent as several messages in order, each as long as Telegram takes, parted between lines; a line longer than that alone is parted inside it |
 | `channel: telegram`, a part refused after earlier parts went out | the send fails, and the whole text goes again on a later tick: the earlier parts arrive twice, which beats the rest never arriving |
+| `channel: telegram`, a note holding a web address | the message shows it as text with no preview: Telegram is asked not to fetch it |
 | a value whose metric id ends in `_bytes`, `_pct` or `_seconds` | rendered in that unit; any other metric is rendered as a plain number ([history.md](history.md#wire-format)) |
 | a value that came with notes `a.service (exit-code)` and `b.service (timeout)` | the value, a colon and the notes parted by commas: "2: a.service (exit-code), b.service (timeout)" |
 | a value that came with no notes | the value alone, no colon |
