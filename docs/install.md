@@ -470,13 +470,16 @@ A merge that should not reach the hub carries `release:none`
 ([specs/release.md](specs/release.md#tagging-a-merge)).
 
 **Replacing the kept script** is the same `install` of a freshly downloaded and checked copy.
-That is what a rotated signing key needs.
+That is what a rotated signing key needs, and a fix to the script itself: no release carries
+one to it.
 
 **Stop the timer first** after a leaked key, and before stopping the hub for maintenance — the
-next run installs a stopped hub again and starts it. `enable --now` turns it back on.
+next run installs a stopped hub again and starts it, and so does one still downloading, which
+stopping the timer alone leaves running. `enable --now` turns the timer back on.
 
 ```sh
 sudo systemctl disable --now monitor-hub-update.timer
+sudo systemctl stop monitor-hub-update.service
 ```
 
 ### Keeping a node upgraded unattended
@@ -545,6 +548,7 @@ after a leaked key:
 
 ```sh
 sudo systemctl disable --now monitor-agent-update.timer                        # Debian
+sudo systemctl stop monitor-agent-update.service                               # Debian
 sudo launchctl bootout system/io.github.pravbeseda.monitor-agent-update        # macOS
 ```
 
@@ -558,6 +562,7 @@ again in between:
 
 ```sh
 sudo systemctl disable --now monitor-agent-update.timer
+sudo systemctl stop monitor-agent-update.service
 sudo rm /etc/systemd/system/monitor-agent-update.service \
     /etc/systemd/system/monitor-agent-update.timer
 sudo rm -r /usr/local/libexec/monitor       # unless the hub's timer on this host uses it
@@ -589,6 +594,7 @@ install the hub again in between:
 
 ```sh
 sudo systemctl disable --now monitor-hub-update.timer
+sudo systemctl stop monitor-hub-update.service
 sudo rm /etc/systemd/system/monitor-hub-update.service /etc/systemd/system/monitor-hub-update.timer \
     /etc/monitor/hub.target
 sudo rm -r /usr/local/libexec/monitor

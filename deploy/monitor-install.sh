@@ -234,13 +234,11 @@ check_tools() {
 
 # curl, with the transport pinned on a real run and no .curlrc read: under sudo on macOS HOME is
 # still the caller's, and a .curlrc there would steer what root downloads. A staged run reaches
-# a test server on loopback, which is not https and is not the internet.
+# a test server on loopback, which is not https and is not the internet. A transfer is given
+# up when it stalls, never for taking long: a slow link still gets its release.
 get() {
-	if [ "$staged" -eq 1 ]; then
-		curl -q -fsSL --max-time 120 "$@"
-	else
-		curl -q -fsSL --max-time 120 --proto '=https' --proto-redir '=https' "$@"
-	fi
+	[ "$staged" -eq 1 ] || set -- --proto '=https' --proto-redir '=https' "$@"
+	curl -q -fsSL --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$@"
 }
 
 # The newest release is whichever tag the origin's own "latest" answers with.
