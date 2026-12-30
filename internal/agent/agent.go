@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -105,37 +106,75 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 }
 
-// Tick collects from every due sensor, posts one request, and applies the configuration
-// the answer carries.
+// Tick collects from every due sensor, posts what the hub has not accepted yet, and applies
+// the configuration an answer carries.
 func (a *Agent) Tick(ctx context.Context) error {
 	now := a.now()
 	a.buffer = append(a.buffer, a.collect(ctx, now)...)
 	a.trimBuffer()
 	dropOlderNotes(a.buffer)
+	return a.deliver(ctx, now)
+}
 
+// deliver posts the buffer in as many requests as it takes, one when it is empty. It starts
+// from the end, so that the hub does not judge a series by an old value between two requests
+// (docs/specs/agent.md#delivering), and stops at a request worth repeating.
+func (a *Agent) deliver(ctx context.Context, now time.Time) error {
+	var failures []error
+	for {
+		req := a.request(now)
+		resp, err := a.client.Send(ctx, req)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("deliver to the hub: %w", err))
+			if retryable(err) {
+				break
+			}
+		} else if err := a.apply(resp); err != nil {
+			failures = append(failures, err)
+		}
+		a.buffer = a.buffer[:len(a.buffer)-len(*req.Measurements)]
+		if len(a.buffer) == 0 {
+			a.buffer = nil
+			break
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// request carries the end of the buffer: as much as the hub reads in one body, and at least
+// one measurement, so that one too large for any request is refused alone.
+func (a *Agent) request(now time.Time) api.Request {
 	// An empty batch has to reach the hub as [] and not as null: a heartbeat carries no
 	// measurements, but it does carry the field.
-	batch := a.buffer
-	if batch == nil {
-		batch = []api.Measurement{}
-	}
-	resp, err := a.client.Send(ctx, api.Request{
+	part := []api.Measurement{}
+	req := api.Request{
 		Node:          a.node,
 		AgentVersion:  version.Current,
 		ConfigVersion: a.version,
 		TS:            now.UTC().Format(time.RFC3339),
 		Manifest:      a.manifest(),
-		Measurements:  &batch,
-	})
-	if err != nil {
-		if !retryable(err) {
-			a.buffer = nil
-		}
-		return fmt.Errorf("deliver to the hub: %w", err)
+		Measurements:  &part,
 	}
-	a.buffer = nil
 
-	return a.apply(resp)
+	room := api.MaxBodyBytes - encodedSize(req)
+	from := len(a.buffer)
+	for from > 0 {
+		room -= encodedSize(a.buffer[from-1])
+		if room < 0 && from < len(a.buffer) {
+			break
+		}
+		from--
+		room-- // the comma before the next one
+	}
+	part = append(part, a.buffer[from:]...)
+	return req
+}
+
+// encodedSize is what v takes in a request body. What cannot be encoded takes nothing here:
+// sending it is what reports it.
+func encodedSize(v any) int {
+	encoded, _ := json.Marshal(v)
+	return len(encoded)
 }
 
 // collect asks every enabled sensor whose interval has elapsed. A sensor that fails costs

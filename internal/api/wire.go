@@ -20,6 +20,10 @@ var MetricID = regexp.MustCompile(`^[a-z0-9_.]+$`)
 // the wire's own contract, free to differ from the resolution storage keeps.
 const TimeLayout = "2006-01-02T15:04:05.000Z"
 
+// MaxBodyBytes is the largest request body ingest reads: 1 MiB. The agent splits a batch
+// that would not fit.
+const MaxBodyBytes = 1 << 20
+
 // The wire format of docs/specs/ingest.md. Unknown fields are ignored, so an older hub
 // accepts a newer agent's request.
 

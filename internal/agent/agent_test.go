@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -431,17 +432,20 @@ func TestBufferDropsTheOldestMeasurements(t *testing.T) {
 
 	_ = a.Tick(context.Background())
 	for range 3 {
+		h.requests = nil
 		c.advance(5 * time.Minute)
 		_ = a.Tick(context.Background())
 	}
 
-	got := measurements(h.last())
+	// Those collected last come first, so the parts are read backwards.
+	slices.Reverse(h.requests)
+	got := values(h.requests...)
 	if len(got) != agent.BufferLimit {
 		t.Fatalf("measurements = %d, want the buffer capped at %d", len(got), agent.BufferLimit)
 	}
 	// The third collection is the newest, so its values are the ones worth keeping.
 	newest := float64(disk.calls * agent.BufferLimit)
-	first, last := *got[0].Value, *got[len(got)-1].Value
+	first, last := got[0], got[len(got)-1]
 	if first != newest || last != newest+float64(agent.BufferLimit-1) {
 		t.Errorf("kept %v..%v, want the newest collection %v..%v",
 			first, last, newest, newest+float64(agent.BufferLimit-1))
