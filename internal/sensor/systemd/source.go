@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,8 +14,8 @@ import (
 	"strings"
 )
 
-// lastEntries is how far back to look for an entry that shows anything: programs end their
-// output with a blank line or a colour reset, not with ten.
+// lastEntries is how far back to look for an entry that shows anything.
+// shortcut: a unit that ends in ten blank entries gets no line, read further back if one does.
 const lastEntries = "10"
 
 // systemSource asks the running system manager through systemctl, and the journal through
@@ -30,9 +31,23 @@ func System() Source {
 	return systemSource{runDir: "/run/systemd/system", systemctl: command("systemctl"), journalctl: command("journalctl")}
 }
 
+// command runs name, and leaves it behind when its time is up: one stuck on a failing disk
+// does not die when killed, and waiting for it would cost the whole collection.
 func command(name string) func(ctx context.Context, args ...string) ([]byte, error) {
 	return func(ctx context.Context, args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, name, args...).Output()
+		var out []byte
+		done := make(chan error, 1)
+		go func() {
+			printed, err := exec.CommandContext(ctx, name, args...).Output()
+			out = printed
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			return out, err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 }
 
@@ -167,12 +182,13 @@ func parseList(text string) ([]string, error) {
 
 // parseShow reads each unit's properties as show prints them, by unit name: a block of
 // `key=value` lines per unit, blocks parted by a blank line, in no promised order. A run began
-// at the earlier of its two times: a restart moves the one the unit left its rest at to the end
-// of the run before, and one whose main process never started has no other.
+// when its main process started or, without one, when the unit left its rest (ADR 0063); zero
+// is a time not given.
 func parseShow(text string) (map[string]Unit, error) {
 	units := map[string]Unit{}
 	for _, block := range strings.Split(text, "\n\n") {
 		var unit Unit
+		var mainStarted, leftRest uint64
 		for _, line := range strings.Split(strings.TrimSpace(block), "\n") {
 			if line == "" {
 				continue
@@ -181,21 +197,22 @@ func parseShow(text string) (map[string]Unit, error) {
 			if !found {
 				return nil, fmt.Errorf("show line %q is not a property", line)
 			}
+			var err error
 			switch key {
 			case "Id":
 				unit.Name = value
 			case "Result":
 				unit.Result = value
-			case "InactiveExitTimestampMonotonic", "ExecMainStartTimestampMonotonic":
-				at, err := strconv.ParseUint(value, 10, 64)
-				if err != nil {
-					return nil, fmt.Errorf("show line %q is not a time", line)
-				}
-				if at != 0 && (unit.began == 0 || at < unit.began) {
-					unit.began = at
-				}
+			case "ExecMainStartTimestampMonotonic":
+				mainStarted, err = strconv.ParseUint(value, 10, 64)
+			case "InactiveExitTimestampMonotonic":
+				leftRest, err = strconv.ParseUint(value, 10, 64)
+			}
+			if err != nil {
+				return nil, fmt.Errorf("show line %q is not a time", line)
 			}
 		}
+		unit.began = cmp.Or(mainStarted, leftRest)
 		if unit.Name != "" {
 			units[unit.Name] = unit
 		}

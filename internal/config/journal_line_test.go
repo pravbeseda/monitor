@@ -86,8 +86,7 @@ func TestLoadRejectsAMisplacedOrUnreadableJournalLine(t *testing.T) {
 }
 
 // spec: hub-config.md#configuration-version — journal_line reaches the agent, so it changes
-// the version of the nodes it reaches and of no other; not set, or set to what it is anyway,
-// it leaves the version a hub without the key gave.
+// the version of the nodes it reaches and of no other, and `false` is the same as not set.
 func TestVersionChangesWithJournalLine(t *testing.T) {
 	t.Setenv("MONITOR_TOKEN_SERVER_B", strings.Repeat("synthetic-b-", 3))
 	both := minimal + "  server-b:\n    class: server\n    token_env: MONITOR_TOKEN_SERVER_B\n"
@@ -103,5 +102,29 @@ func TestVersionChangesWithJournalLine(t *testing.T) {
 	}
 	if node(t, before, "server-b").Version != node(t, off, "server-b").Version {
 		t.Errorf("journal_line: false changed the version of a node that had none")
+	}
+}
+
+// spec: hub-config.md#configuration-version — a release that brings a parameter leaves the
+// version of a node whose file does not set it. The literal is what hubs gave this file before
+// journal_line; it names every delivered value, so no default can move it.
+func TestAReleaseWithANewParameterKeepsTheVersion(t *testing.T) {
+	cfg := load(t, `
+base_tick: 5m
+filesystems: [ext4]
+skip_mounts: []
+classes:
+  server:
+    profile: [disk, systemd]
+    sensors:
+      disk: { interval: 15m }
+      systemd: { interval: 15m }
+nodes:
+  server-b:
+    class: server
+    token_env: MONITOR_TOKEN_LAPTOP_A
+`)
+	if got := node(t, cfg, "server-b").Version; got != "a4e4d096c540" {
+		t.Errorf("version = %s, want a4e4d096c540", got)
 	}
 }

@@ -59,7 +59,7 @@ A unit whose `Result` is absent or empty is named alone. The notes are ordered b
 byte by byte, and are at most the 20 a measurement keeps ([ingest](ingest.md#notes)); a name
 too long for a note's 128 characters is cut to fit and ends in `…`, its result kept. The
 units are read only when the count is above zero, from systemd's list of failed units and
-their `Result` properties (`systemctl list-units --state=failed`, `systemctl show`). Only the
+their `Result` and start times (`systemctl list-units --state=failed`, `systemctl show`). Only the
 system manager is counted, never a user's `systemd --user` instance.
 
 ### The last line a failed unit wrote
@@ -148,7 +148,8 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
 |---|---|
 | the last line it wrote is `error 504`, and systemd's `Failed with result 'exit-code'` came after it | `a.service (exit-code): error 504` |
 | its `Result` is absent or empty, and its last line is `error 504` | `a.service: error 504` |
-| it wrote nothing in the run that failed, and `done` in the run before, however close the two | `a.service (exit-code)` |
+| it wrote nothing in the run that failed, and `done` in the run before | `a.service (exit-code)` |
+| its `ExecStartPre=` wrote `ready`, and its main process failed without a word | `a.service (exit-code)` |
 | systemd restarted it until its start limit, and each time it wrote `error 504` and died two seconds later | `a.service (exit-code): error 504` |
 | it wrote `done` in a run that succeeded, and its next start failed with `Result` `resources` or `start-limit-hit` | `a.service (resources)` or `a.service (start-limit-hit)` |
 | systemd gives no time it started at | `a.service (exit-code)` |
@@ -209,14 +210,18 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
   — changes the notes and not the value, so it moves no level and sends no message: the
   threshold judges the count ([evaluation](evaluation.md#persistence-and-restart)). The page
   shows the new names at once.
-- **A failed unit with no line under `journal_line`** wrote nothing in that run, or wrote where
-  this journal does not reach: to a file, or to a journal namespace of its own. A timer runs no
-  process, so it never has one.
+- **A failed unit with no line under `journal_line`**, beyond the rows above, ended in ten blank
+  entries, wrote where this journal does not reach — to a file, or to a journal namespace of
+  its own — or was gone before the journal could tell whose the line was, as a process that
+  fails at once now and then is. A timer runs no process, so it never has one.
 - **The last line is not always the reason**: a program may report an error and then say
   goodbye, as `mount` does by pointing at `dmesg`, and journald drops what a unit writes past
   its rate limit. It is the last thing the journal holds from the unit, no more.
 - **A unit restarted until its start limit whose `ExecStartPre=` is what fails** may have no
   line: systemd then gives no time for the last attempt but that of its end.
+- **A unit restarted at once, with `RestartSec=0`, on a machine short of processor time** may
+  show the last words of the run before when its last run said nothing: the journal received
+  them after that run had begun. At systemd's own pause of 100 ms it was not seen.
 - **The two platforms' memory percentages are not the same judgement**: each is its own
   system's answer, and a threshold set on one machine's series says nothing about another's.
 

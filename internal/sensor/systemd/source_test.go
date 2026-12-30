@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 // spec: host-sensors.md#applicability — booted with systemd means the run directory is a
@@ -100,8 +101,8 @@ func TestListFailedJoinsTheUnitsAndTheirResults(t *testing.T) {
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("ListFailed = %+v, %v; want %+v", got, err, want)
 	}
-	if !slices.Equal(asked[len(asked)-3:], []string{"--", "-.mount", "b.timer"}) {
-		t.Errorf("show was asked %q, want the names after --", asked)
+	if !slices.Equal(asked, []string{"show", "--property=Id,Result,InactiveExitTimestampMonotonic,ExecMainStartTimestampMonotonic", "--", "-.mount", "b.timer"}) {
+		t.Errorf("show was asked %q, want each property a note is made from, and the names after --", asked)
 	}
 }
 
@@ -118,12 +119,13 @@ func TestListFailedWithNoneOrABrokenShow(t *testing.T) {
 	}
 }
 
-// spec: host-sensors.md#failed-units — a run began at the earlier of the two times systemd
-// gives, one it does not give left out: a restart moves the time the unit left its rest to
-// the end of the run before, and a unit that is no service has no main process.
-func TestARunBeganAtTheEarlierTime(t *testing.T) {
+// spec: host-sensors.md#failed-units — a run began when its main process started, and when the
+// unit left its rest only where it has no such process: after a restart that is the end of the
+// run before, or of this one.
+func TestARunBeganWhenItsMainProcessStarted(t *testing.T) {
 	for text, want := range map[string]uint64{
-		"InactiveExitTimestampMonotonic=5000\nExecMainStartTimestampMonotonic=5100\n": 5000,
+		"InactiveExitTimestampMonotonic=5000\nExecMainStartTimestampMonotonic=5100\n": 5100,
+		"ExecMainStartTimestampMonotonic=5100\nInactiveExitTimestampMonotonic=5000\n": 5100,
 		"InactiveExitTimestampMonotonic=9000\nExecMainStartTimestampMonotonic=7000\n": 7000,
 		"InactiveExitTimestampMonotonic=9000\nExecMainStartTimestampMonotonic=0\n":    9000,
 		"InactiveExitTimestampMonotonic=9000\n":                                       9000,
@@ -169,8 +171,8 @@ func TestWrittenReadsTheRunThatFailed(t *testing.T) {
 		if err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
 		}
-		if asked[len(asked)-1] != "_SYSTEMD_UNIT=a@b.service" || !slices.Contains(asked, "--boot") || !slices.Contains(asked, "--reverse") {
-			t.Errorf("%s: journalctl was asked %q, want this boot's entries of the unit's processes, newest first", c.name, asked)
+		if !slices.Equal(asked, []string{"--quiet", "--no-pager", "--boot", "--reverse", "--lines=10", "--output=json", "--output-fields=MESSAGE", "_SYSTEMD_UNIT=a@b.service"}) {
+			t.Errorf("%s: journalctl was asked %q, want this boot's newest entries of the unit's processes, as JSON", c.name, asked)
 		}
 	}
 }
@@ -191,5 +193,21 @@ func TestWrittenWithNoRunOrABrokenJournal(t *testing.T) {
 		if got, err := journal(text, nil, &asked).Written(context.Background(), unit); err == nil {
 			t.Errorf("Written read %q as %q", text, got)
 		}
+	}
+}
+
+// spec: host-sensors.md#failed-units — a command that outlives its kill, as one stuck on a
+// failing disk does, is left behind when its time is up, so it cannot cost the count. Here the
+// shell dies and its child holds the output open.
+func TestACommandIsLeftBehindWhenItsTimeIsUp(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	_, err := command("sh")(ctx, "-c", "sleep 3 & wait")
+	if took := time.Since(started); !errors.Is(err, context.DeadlineExceeded) || took > 2*time.Second {
+		t.Errorf("answered %v after %v, want the deadline's error at once", err, took)
+	}
+	if out, err := command("echo")(context.Background(), "three"); err != nil || string(out) != "three\n" {
+		t.Errorf("echo printed %q, %v", out, err)
 	}
 }
