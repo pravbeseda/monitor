@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
 // lastEntries is how far back to look for an entry that shows anything.
@@ -22,13 +24,22 @@ const lastEntries = "10"
 // journalctl.
 type systemSource struct {
 	runDir string
+	// clock is the monotonic clock in microseconds, which systemd and the journal stamp with.
+	clock func() uint64
 	// Each runs the command it is named for with its arguments and returns what it printed.
 	systemctl, journalctl func(ctx context.Context, args ...string) ([]byte, error)
 }
 
 // System returns the system manager of the machine the agent runs on.
 func System() Source {
-	return systemSource{runDir: "/run/systemd/system", systemctl: command("systemctl"), journalctl: command("journalctl")}
+	return systemSource{runDir: "/run/systemd/system", clock: monotonic, systemctl: command("systemctl"), journalctl: command("journalctl")}
+}
+
+func monotonic() uint64 {
+	var now unix.Timespec
+	// It fails only for a clock the kernel does not have.
+	_ = unix.ClockGettime(unix.CLOCK_MONOTONIC, &now)
+	return uint64(now.Nano()) / 1000
 }
 
 // command runs name, and leaves it behind when its time is up: one stuck on a failing disk
@@ -77,6 +88,7 @@ func (s systemSource) ListFailed(ctx context.Context) ([]Unit, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
+	seen := s.clock()
 	out, err = s.systemctl(ctx, append([]string{"show", "--property=Id,Result,InactiveExitTimestampMonotonic,ExecMainStartTimestampMonotonic", "--"}, names...)...)
 	if err != nil {
 		return nil, fmt.Errorf("systemctl show: %w", err)
@@ -88,7 +100,7 @@ func (s systemSource) ListFailed(ctx context.Context) ([]Unit, error) {
 	units := make([]Unit, len(names))
 	for i, name := range names {
 		units[i] = shown[name]
-		units[i].Name = name
+		units[i].Name, units[i].seen = name, seen
 	}
 	return units, nil
 }
@@ -106,13 +118,14 @@ func (s systemSource) Written(ctx context.Context, unit Unit) ([]string, error) 
 	if err != nil {
 		return nil, fmt.Errorf("journalctl: %w", err)
 	}
-	return parseEntries(out, unit.began)
+	return parseEntries(out, unit)
 }
 
-// parseEntries reads the messages of the entries written since began, as journalctl prints
-// them: a JSON object each, the newest first. One without a message ends them, as journalctl
+// parseEntries reads the messages of the entries the unit's failed run wrote, as journalctl
+// prints them: a JSON object each, the newest first. Those written after the unit was seen
+// failed may be of a run that began since. One without a message ends them, as journalctl
 // leaves out one over 4 096 bytes, and what came before it is not the last thing written.
-func parseEntries(out []byte, began uint64) ([]string, error) {
+func parseEntries(out []byte, unit Unit) ([]string, error) {
 	var messages []string
 	for entries := json.NewDecoder(bytes.NewReader(out)); ; {
 		var entry struct {
@@ -124,8 +137,11 @@ func parseEntries(out []byte, began uint64) ([]string, error) {
 		} else if err != nil {
 			return nil, fmt.Errorf("journalctl printed no entry: %w", err)
 		}
+		if entry.At > unit.seen {
+			continue
+		}
 		text, printed := message(entry.Message)
-		if entry.At < began || !printed {
+		if entry.At < unit.began || !printed {
 			return messages, nil
 		}
 		messages = append(messages, text)
@@ -182,8 +198,8 @@ func parseList(text string) ([]string, error) {
 
 // parseShow reads each unit's properties as show prints them, by unit name: a block of
 // `key=value` lines per unit, blocks parted by a blank line, in no promised order. A run began
-// when its main process started or, without one, when the unit left its rest (ADR 0063); zero
-// is a time not given.
+// when its main process started or, without one, when the unit left its rest (ADR 0063); zero,
+// or what is no number, is a time not given.
 func parseShow(text string) (map[string]Unit, error) {
 	units := map[string]Unit{}
 	for _, block := range strings.Split(text, "\n\n") {
@@ -197,19 +213,15 @@ func parseShow(text string) (map[string]Unit, error) {
 			if !found {
 				return nil, fmt.Errorf("show line %q is not a property", line)
 			}
-			var err error
 			switch key {
 			case "Id":
 				unit.Name = value
 			case "Result":
 				unit.Result = value
 			case "ExecMainStartTimestampMonotonic":
-				mainStarted, err = strconv.ParseUint(value, 10, 64)
+				mainStarted, _ = strconv.ParseUint(value, 10, 64)
 			case "InactiveExitTimestampMonotonic":
-				leftRest, err = strconv.ParseUint(value, 10, 64)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("show line %q is not a time", line)
+				leftRest, _ = strconv.ParseUint(value, 10, 64)
 			}
 		}
 		unit.began = cmp.Or(mainStarted, leftRest)

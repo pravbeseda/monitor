@@ -149,6 +149,7 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
 | the last line it wrote is `error 504`, and systemd's `Failed with result 'exit-code'` came after it | `a.service (exit-code): error 504` |
 | its `Result` is absent or empty, and its last line is `error 504` | `a.service: error 504` |
 | it wrote nothing in the run that failed, and `done` in the run before | `a.service (exit-code)` |
+| its last line is `error 504`, and it is started again and writes `recovered` while the units are being read | `a.service (exit-code): error 504` |
 | its `ExecStartPre=` wrote `ready`, and its main process failed without a word | `a.service (exit-code)` |
 | systemd restarted it until its start limit, and each time it wrote `error 504` and died two seconds later | `a.service (exit-code): error 504` |
 | it wrote `done` in a run that succeeded, and its next start failed with `Result` `resources` or `start-limit-hit` | `a.service (resources)` or `a.service (start-limit-hit)` |

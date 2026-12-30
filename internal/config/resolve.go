@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pravbeseda/monitor/internal/evaluate"
@@ -163,9 +163,9 @@ func sensorSettings(profile []string, layers ...map[string]fileSensor) (map[stri
 			if on := layer[sensor].Enabled; on != nil {
 				enabled[sensor] = *on
 			}
-			// validateJournalLine let nothing but a boolean through.
+			// validateJournalLine let nothing but true and false through.
 			if written := layer[sensor].JournalLine; written.Kind != 0 {
-				journalLine[sensor], _ = strconv.ParseBool(written.Value)
+				journalLine[sensor] = strings.EqualFold(written.Value, "true")
 			}
 		}
 	}

@@ -40,9 +40,9 @@ type Source interface {
 // none.
 type Unit struct {
 	Name, Result string
-	// began is when its last run did, in microseconds of the monotonic clock; zero when
-	// systemd gives no time.
-	began uint64
+	// began is when its last run did, zero when systemd gives no time, and seen is when
+	// systemd was asked, both in microseconds of the monotonic clock.
+	began, seen uint64
 }
 
 // Sensor reports the failed-unit count.

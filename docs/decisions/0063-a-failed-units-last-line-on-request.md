@@ -22,11 +22,12 @@ own `Failed with result`, which says nothing new. And reading it costs a call pe
   layer of the hub's file ([0044](0044-a-sensor-takes-its-parameters-from-the-hub.md)). What a
   node's programs write is known to whoever runs the node, so they decide, per class or node.
 - **The line is the last one the unit's own processes wrote in the run that failed**, never the
-  service manager's about the unit and never one from an earlier run: a unit that fails without
+  service manager's about the unit and never one from another run: a unit that fails without
   a word would otherwise be explained by the words of a run that succeeded. The run begins when
   its main process started or, without one, when the unit left its rest, which a restart moves
-  to the end of a run. Times are compared on the monotonic clock: seconds of the wall clock
-  would let the last words of the run before in.
+  to the end of a run, and ends when systemd was asked which units had failed, since one may
+  be started again before its journal is read. Times are compared on the monotonic clock:
+  seconds of the wall clock would let the last words of the run before in.
 - **It joins the unit's note**, after the name and the `Result`, within the bounds of 0060. It
   is cut before they are.
 - **It never costs what the note said without it.** A journal that fails or is slow leaves the

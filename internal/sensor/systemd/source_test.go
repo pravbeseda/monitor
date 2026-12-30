@@ -80,7 +80,7 @@ func TestParseResults(t *testing.T) {
 // printing is a source whose systemctl answers list-units and show with the given text, and
 // records what show was asked.
 func printing(list, show string, showErr error, asked *[]string) systemSource {
-	return systemSource{systemctl: func(_ context.Context, args ...string) ([]byte, error) {
+	return systemSource{clock: func() uint64 { return 9_500_000 }, systemctl: func(_ context.Context, args ...string) ([]byte, error) {
 		if args[0] == "list-units" {
 			return []byte(list), nil
 		}
@@ -97,7 +97,7 @@ func TestListFailedJoinsTheUnitsAndTheirResults(t *testing.T) {
 		"Id=b.timer\nResult=timeout\nInactiveExitTimestampMonotonic=0\n\n"+
 			"ExecMainStartTimestampMonotonic=7000001\nResult=exit-code\nInactiveExitTimestampMonotonic=9000000\nId=-.mount\n", nil, &asked)
 	got, err := source.ListFailed(context.Background())
-	want := []Unit{{Name: "-.mount", Result: "exit-code", began: 7000001}, {Name: "b.timer", Result: "timeout"}}
+	want := []Unit{{Name: "-.mount", Result: "exit-code", began: 7000001, seen: 9_500_000}, {Name: "b.timer", Result: "timeout", seen: 9_500_000}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("ListFailed = %+v, %v; want %+v", got, err, want)
 	}
@@ -137,8 +137,8 @@ func TestARunBeganWhenItsMainProcessStarted(t *testing.T) {
 			t.Errorf("%q: began at %d, %v; want %d", text, got["a.service"].began, err, want)
 		}
 	}
-	if _, err := parseShow("Id=a.service\nInactiveExitTimestampMonotonic=soon\n"); err == nil {
-		t.Errorf("parseShow read a time that is not one")
+	if got, err := parseShow("Id=a.service\nResult=timeout\nInactiveExitTimestampMonotonic=n/a\n"); err != nil || got["a.service"] != (Unit{Name: "a.service", Result: "timeout"}) {
+		t.Errorf("a time that is not one: %+v, %v; want the name and the Result without it", got, err)
 	}
 }
 
@@ -152,8 +152,8 @@ func journal(text string, err error, asked *[]string) systemSource {
 
 // spec: host-sensors.md#failed-units — what the unit wrote since its run began, the newest
 // first: text or, where journalctl cannot print it as text, bytes. An earlier run's entries
-// are left out, one a microsecond before it included, and an entry journalctl leaves out for
-// its size hides those before it.
+// are left out, one a microsecond before it included, and so are those of a run that began
+// after systemd was asked. An entry journalctl leaves out for its size hides those before it.
 func TestWrittenReadsTheRunThatFailed(t *testing.T) {
 	const newest = `{"__MONOTONIC_TIMESTAMP":"9000","MESSAGE":[27,91,48,109]}` + "\n"
 	for _, c := range []struct {
@@ -162,12 +162,13 @@ func TestWrittenReadsTheRunThatFailed(t *testing.T) {
 	}{
 		{"text and bytes", newest + `{"MESSAGE":"error 504","__MONOTONIC_TIMESTAMP":"5000","_PID":"7"}` + "\n", []string{"\x1b[0m", "error 504"}},
 		{"an earlier run", newest + `{"__MONOTONIC_TIMESTAMP":"4999","MESSAGE":"done"}` + "\n", []string{"\x1b[0m"}},
+		{"a later run", `{"__MONOTONIC_TIMESTAMP":"9001","MESSAGE":"recovered"}` + "\n" + newest, []string{"\x1b[0m"}},
 		{"too long to print", newest + `{"__MONOTONIC_TIMESTAMP":"8000","MESSAGE":null}` + "\n" + `{"__MONOTONIC_TIMESTAMP":"7000","MESSAGE":"before"}` + "\n", []string{"\x1b[0m"}},
 		{"an entry with no text", `{"__MONOTONIC_TIMESTAMP":"8000"}` + "\n" + `{"__MONOTONIC_TIMESTAMP":"7000","MESSAGE":"before"}` + "\n", nil},
 		{"nothing", "", nil},
 	} {
 		var asked []string
-		got, err := journal(c.text, nil, &asked).Written(context.Background(), Unit{Name: "a@b.service", began: 5000})
+		got, err := journal(c.text, nil, &asked).Written(context.Background(), Unit{Name: "a@b.service", began: 5000, seen: 9000})
 		if err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
 		}
@@ -184,7 +185,7 @@ func TestWrittenWithNoRunOrABrokenJournal(t *testing.T) {
 	if got, err := journal(`{"__MONOTONIC_TIMESTAMP":"1","MESSAGE":"done"}`, nil, &asked).Written(context.Background(), Unit{Name: "a.service"}); err != nil || got != nil || asked != nil {
 		t.Errorf("no start: %q, %v, asked %q; want nothing", got, err, asked)
 	}
-	unit := Unit{Name: "a.service", began: 5000}
+	unit := Unit{Name: "a.service", began: 5000, seen: 9000}
 	broken := errors.New("exit status 1")
 	if _, err := journal("", broken, &asked).Written(context.Background(), unit); !errors.Is(err, broken) {
 		t.Errorf("a failing journalctl: %v, want its error", err)
@@ -209,5 +210,19 @@ func TestACommandIsLeftBehindWhenItsTimeIsUp(t *testing.T) {
 	}
 	if out, err := command("echo")(context.Background(), "three"); err != nil || string(out) != "three\n" {
 		t.Errorf("echo printed %q, %v", out, err)
+	}
+}
+
+// The clock a unit is seen by has to be the one systemd and the journal stamp with: it moves,
+// and counts from boot rather than from 1970.
+func TestTheClockIsMonotonicMicroseconds(t *testing.T) {
+	clock := System().(systemSource).clock
+	before := clock()
+	time.Sleep(2 * time.Millisecond)
+	if took := clock() - before; before == 0 || took < 2_000 || took > 60_000_000 {
+		t.Errorf("2 ms took %d on the clock, from %d", took, before)
+	}
+	if before > uint64(time.Now().Add(-10*365*24*time.Hour).UnixMicro()) {
+		t.Errorf("the clock reads %d, the time of day", before)
 	}
 }

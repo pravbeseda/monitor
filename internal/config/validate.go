@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -129,7 +130,8 @@ func validateJournalLine(where, sensor string, value yaml.Node) error {
 	if sensor != systemdSensor {
 		return fmt.Errorf("%ssensor %s: journal_line belongs to %s", where, sensor, systemdSensor)
 	}
-	if value.Tag != "!!bool" {
+	// A value tagged by hand keeps its tag whatever it says.
+	if text := strings.ToLower(value.Value); value.Tag != "!!bool" || text != "true" && text != "false" {
 		return fmt.Errorf("%ssensor %s: journal_line %q is neither true nor false", where, sensor, value.Value)
 	}
 	return nil

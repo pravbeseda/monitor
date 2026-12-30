@@ -63,6 +63,8 @@ func TestLoadRejectsAMisplacedOrUnreadableJournalLine(t *testing.T) {
 		journalLine("1"):                "systemd",
 		journalLine(`"true"`):           "systemd",
 		journalLine("[true]"):           "systemd",
+		journalLine("!!bool typo"):      "systemd",
+		journalLine("!!bool 1"):         "systemd",
 		journalLine(""):                 "systemd",
 		"disk: { journal_line: true }":  "disk",
 		"disk: { journal_line: false }": "disk",
