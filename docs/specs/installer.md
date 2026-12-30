@@ -184,6 +184,8 @@ tables is proved by the suite.
 | a release whose manifest lists no installer archive | nothing is installed, and the run says that release predates the installer |
 | a release with no binary for this platform | nothing is installed, and the run names the asset it wanted |
 | the release cannot be reached, or the download is cut short | nothing is installed and the machine is left as it was |
+| a slow download that keeps moving, at 1 KB a second or more | it is finished, however long it takes |
+| a download that stops moving or stays slower than that, or that the origin never starts | the run gives it up by itself; nothing is installed and the machine is left as it was |
 | a version older than the one the installed binary of that role reports | nothing is installed, and the run says so; `--allow-downgrade` installs it |
 | `1.10.0` against an installed `1.9.0` | it installs: versions compare number by number, not as text |
 | nothing installed, or a binary that will not run or reports something that is not a version | it installs, and says it could not tell what was there |
@@ -387,8 +389,8 @@ somebody else could write never receives the token.
   signed with the new key.
 - **A lost key and a leaked one differ.** A lost key leaves the kept script refusing every
   new release until it is replaced; the hub and every agent keep the version they have. A leaked key is still
-  accepted by the kept script, so after a leak the timer is stopped, or the script replaced,
-  before anything else.
+  accepted by the kept script, so after a leak the timer and a run in progress are stopped, or
+  the script replaced, before anything else.
 - **A signature does not prove freshness.** Whoever answers for the origin can serve a
   genuine older release for ever, and every check here passes, `latest` included. The origin
   is a product default that only a staged run may override, and a signed statement of what
@@ -411,7 +413,7 @@ somebody else could write never receives the token.
   such run rewrites the service definition and the examples, reloads systemd, and names what an
   unconfigured hub is missing. Its binary is downloaded only when the one in place is not the release's
   ([0027](../decisions/0027-the-hub-installer-reuses-the-binary-in-place.md)). A hub stopped
-  for maintenance stays stopped only with its update timer stopped first
+  for maintenance stays stopped only with its update timer and a run in progress stopped first
   ([install.md](../install.md#keeping-the-hub-upgraded-unattended)).
 - **A host that is both hub and node** keeps one script for both timers. A copy placed before
   [0028](../decisions/0028-agents-follow-a-target-the-hub-serves.md) refuses `agent
@@ -422,7 +424,7 @@ somebody else could write never receives the token.
   release, and not beyond it.
 - **An agent that never counts as running** — crash-looping, or stopped by hand — is installed
   again around the binary in place at every run, and its service restarted. An agent stopped
-  on purpose stays stopped only with its update timer stopped first.
+  on purpose stays stopped only with its update timer and a run in progress stopped first.
 - **A hub reached over loopback** is trusted to be the hub because only it holds that port. A
   local account that binds the port while the hub is down receives the token and names the
   version root installs, within the signed releases above the floor; the hub's port is kept

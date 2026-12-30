@@ -16,9 +16,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const bootstrap = "./monitor-install.sh"
@@ -34,6 +37,8 @@ type origin struct {
 	url     string
 	mu      sync.Mutex
 	asked   []string
+	// serve answers for the assets instead of the plain handler when a test sets it.
+	serve func(w http.ResponseWriter, r *http.Request, body []byte)
 }
 
 // set, remove and requests are the only ways the test touches what the server serves, so the
@@ -62,6 +67,12 @@ func (o *origin) tamper(version, name string, body []byte) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.assets[version+"/"+name] = body
+}
+
+func (o *origin) serveWith(serve func(w http.ResponseWriter, r *http.Request, body []byte)) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.serve = serve
 }
 
 func (o *origin) setNewest(version string) {
@@ -116,9 +127,14 @@ func newOrigin(t *testing.T) *origin {
 			tag := filepath.Base(filepath.Dir(r.URL.Path))
 			o.mu.Lock()
 			body, ok := o.assets[strings.TrimPrefix(tag, "v")+"/"+name]
+			serve := o.serve
 			o.mu.Unlock()
 			if !ok {
 				http.Error(w, "no such asset", http.StatusNotFound)
+				return
+			}
+			if serve != nil {
+				serve(w, r, body)
 				return
 			}
 			_, _ = w.Write(body)
@@ -907,6 +923,132 @@ func TestAnOriginThatCannotBeReachedInstallsNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(run.record); err == nil {
 		t.Error("an unreachable origin still reached an installer")
+	}
+}
+
+// hurriedCurl is a PATH whose curl is the real one with its time limits cut thirtyfold, so a
+// test meets in seconds what a slow link meets in minutes.
+func hurriedCurl(t *testing.T) string {
+	t.Helper()
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shims := t.TempDir()
+	writeStub(t, shims, "curl", `option=
+for value; do
+	shift
+	case $option in
+	--max-time | --connect-timeout | --speed-time) value=$(((value + 29) / 30)) ;;
+	esac
+	set -- "$@" "$value"
+	option=$value
+done
+exec '`+curl+`' "$@"
+`)
+	return shims + ":" + os.Getenv("PATH")
+}
+
+// serveHub publishes a hub binary of 40 KB and has serve answer for it; every other asset is
+// served as usual.
+func (o *origin) serveHub(t *testing.T, serve func(w http.ResponseWriter, r *http.Request, body []byte)) {
+	t.Helper()
+	name := o.binaryName("hub")
+	o.set(name, append(syntheticBinary("hub", "1.2.3"), bytes.Repeat([]byte("#\n"), 20_000)...))
+	o.sign(t)
+	o.serveWith(func(w http.ResponseWriter, r *http.Request, body []byte) {
+		if filepath.Base(r.URL.Path) == name {
+			serve(w, r, body)
+			return
+		}
+		_, _ = w.Write(body)
+	})
+}
+
+// spec: installer.md#fetching-and-checking-a-release — a slow download that keeps moving is
+// finished, however long it takes. Six seconds here are three minutes of a real run.
+func TestASlowDownloadThatKeepsMovingFinishes(t *testing.T) {
+	o := newOrigin(t)
+	o.serveHub(t, func(w http.ResponseWriter, _ *http.Request, body []byte) {
+		for part := range slices.Chunk(body, len(body)/60) {
+			_, _ = w.Write(part)
+			w.(http.Flusher).Flush()
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	run := newBootstrapRun(t, o, "hub")
+	run.pathDir = hurriedCurl(t)
+
+	stdout, stderr, err := run.start(t)
+
+	if err != nil {
+		t.Fatalf("the run gave up on a download that kept moving: %v\n%s%s", err, stdout, stderr)
+	}
+	if _, err := os.Stat(run.record); err != nil {
+		t.Errorf("the installer was never reached: %v", err)
+	}
+}
+
+// spec: installer.md#fetching-and-checking-a-release — a download that stops moving, crawls or
+// never starts is given up, and nothing is installed.
+func TestADownloadThatStopsMovingIsGivenUp(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		first  int // bytes sent at once
+		crawls bool
+	}{
+		{name: "it stops", first: 100},
+		{name: "it never starts"},
+		{name: "it crawls at 20 bytes a second", crawls: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			o := newOrigin(t)
+			gaveUp := make(chan bool, 1)
+			o.serveHub(t, func(w http.ResponseWriter, r *http.Request, body []byte) {
+				w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+				send := func(part []byte) {
+					_, _ = w.Write(part)
+					w.(http.Flusher).Flush()
+				}
+				if test.first > 0 {
+					send(body[:test.first])
+				}
+				patience := time.After(30 * time.Second)
+				for at := test.first; ; at++ {
+					select {
+					case <-r.Context().Done():
+						gaveUp <- true
+						return
+					case <-patience:
+						gaveUp <- false
+						return
+					case <-time.After(50 * time.Millisecond):
+						if test.crawls {
+							send(body[at : at+1])
+						}
+					}
+				}
+			})
+			run := newBootstrapRun(t, o, "hub")
+			run.pathDir = hurriedCurl(t)
+
+			stdout, stderr, err := run.start(t)
+
+			if err == nil {
+				t.Fatalf("the run succeeded without its binary\n%s%s", stdout, stderr)
+			}
+			select {
+			case byItself := <-gaveUp:
+				if !byItself {
+					t.Error("the run waited until the origin hung up")
+				}
+			case <-time.After(5 * time.Second):
+				t.Errorf("the run never asked for its binary\n%s%s", stdout, stderr)
+			}
+			if _, err := os.Stat(run.record); err == nil {
+				t.Error("a download that stopped still reached an installer")
+			}
+		})
 	}
 }
 
