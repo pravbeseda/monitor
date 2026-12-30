@@ -38,6 +38,10 @@ classes:
       disk: { interval: 1h }
   server:
     silence_after: 10m
+    # Quote the last line a failed unit wrote beside its name. Off by default: the line, and any
+    # secret in it, goes to the hub and to its channels (docs/specs/host-sensors.md).
+    # sensors:
+    #   systemd: { journal_line: true }
 
 nodes:
   laptop-a:

@@ -104,3 +104,24 @@ func TestValid(t *testing.T) {
 		}
 	}
 }
+
+// spec: host-sensors.md#the-last-line-a-failed-unit-wrote — any text becomes a line the hub
+// keeps, or nothing.
+func TestOneLineMakesAValidLine(t *testing.T) {
+	for text, want := range map[string]string{
+		"error 504":                   "error 504",
+		"  a\t b\r\nc\u00a0d ":        "a b c d",
+		"a\x07b\u202ec\u2028d\u2029e": "a b c d e",
+		"caf\xe9":                     "caf\ufffd",
+		" \t\u200b\x1b":               "",
+		"ошибка, \U0001f4a5 и 100% диска": "ошибка, \U0001f4a5 и 100% диска",
+	} {
+		got := names.OneLine(text)
+		if got != want {
+			t.Errorf("OneLine(%q) = %q, want %q", text, got, want)
+		}
+		if got != "" && !names.ValidLine(got, len(text)) {
+			t.Errorf("OneLine(%q) = %q, which ValidLine refuses", text, got)
+		}
+	}
+}

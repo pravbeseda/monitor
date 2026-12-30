@@ -24,12 +24,15 @@ const (
 	defaultLocale     = i18n.English
 )
 
+// systemdSensor is the one sensor journal_line belongs to.
+const systemdSensor = "systemd"
+
 var defaultSensors = map[string]fileSensor{
 	"disk":        {Interval: "15m"},
 	"load":        {Interval: "5m"},
 	"memory":      {Interval: "5m"},
 	"uptime":      {Interval: "15m"},
-	"systemd":     {Interval: "15m"},
+	systemdSensor: {Interval: "15m"},
 	"timemachine": {Interval: "1h"},
 	"backup":      {Interval: "15m"},
 	"gdrive":      {Interval: "1h"},
@@ -43,7 +46,7 @@ var defaultClasses = map[string]fileClass{
 		Sensors:      map[string]fileSensor{"disk": {Interval: "1h"}},
 	},
 	"server": {
-		Profile:      []string{"disk", "load", "memory", "uptime", "systemd", "backup"},
+		Profile:      []string{"disk", "load", "memory", "uptime", systemdSensor, "backup"},
 		SilenceAfter: "10m",
 	},
 	// No profile: a service sensor needs credentials, so it runs only where the file enables

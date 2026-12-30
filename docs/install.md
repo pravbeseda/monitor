@@ -465,7 +465,8 @@ it — `printf '1.2.3\n' | sudo tee /etc/monitor/hub.target >/dev/null` — and 
 at the next run, or at once with the `systemctl start` above. It goes
 back no further than the first release whose installer takes `--digest`
 ([ADR 0025](decisions/0025-the-hub-checks-hourly-and-downloads-a-binary-to-install-it.md));
-below that is the manual path.
+below that is the manual path. A hub refuses a key it does not know, so before going back past
+the release that brought a key, take the key out of `hub.yaml`.
 A merge that should not reach the hub carries `release:none`
 ([specs/release.md](specs/release.md#tagging-a-merge)).
 

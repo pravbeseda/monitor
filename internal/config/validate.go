@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -113,6 +114,25 @@ func validateLayer(where, baseTick string, filesystems []string, sensors map[str
 				return err
 			}
 		}
+		if err := validateJournalLine(where, name, sensors[name].JournalLine); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateJournalLine refuses journal_line in the entry of a sensor that is not systemd, and
+// one that is neither true nor false, a key with no value included.
+func validateJournalLine(where, sensor string, value yaml.Node) error {
+	if value.Kind == 0 {
+		return nil
+	}
+	if sensor != systemdSensor {
+		return fmt.Errorf("%ssensor %s: journal_line belongs to %s", where, sensor, systemdSensor)
+	}
+	// A value tagged by hand keeps its tag whatever it says.
+	if text := strings.ToLower(value.Value); value.Tag != "!!bool" || text != "true" && text != "false" {
+		return fmt.Errorf("%ssensor %s: journal_line %q is neither true nor false", where, sensor, value.Value)
 	}
 	return nil
 }

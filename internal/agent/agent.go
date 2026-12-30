@@ -60,10 +60,11 @@ type configuration struct {
 }
 
 type sensorSetting struct {
-	enabled  bool
-	interval time.Duration
-	node     string
-	sites    []api.Site
+	enabled     bool
+	interval    time.Duration
+	node        string
+	sites       []api.Site
+	journalLine bool
 }
 
 // New builds an agent that has no configuration yet: the first tick asks for one.
@@ -89,6 +90,9 @@ func (a *Agent) SkipMounts() []string { return a.config.skipMounts }
 
 // Sites are the sites the hub last delivered in a sensor's entry.
 func (a *Agent) Sites(sensor string) []api.Site { return a.config.sensors[sensor].sites }
+
+// JournalLine is whether the hub last asked, in a sensor's entry, for the journal's last lines.
+func (a *Agent) JournalLine(sensor string) bool { return a.config.sensors[sensor].journalLine }
 
 // Run ticks until the context ends.
 func (a *Agent) Run(ctx context.Context) error {
@@ -375,7 +379,7 @@ func parse(delivered api.AgentConfig) (configuration, error) {
 		if err != nil {
 			return configuration{}, fmt.Errorf("sensor %s: interval %q is not a duration", name, s.Interval)
 		}
-		out.sensors[name] = sensorSetting{enabled: s.Enabled, interval: interval, node: s.Node, sites: s.Sites}
+		out.sensors[name] = sensorSetting{enabled: s.Enabled, interval: interval, node: s.Node, sites: s.Sites, journalLine: s.JournalLine}
 	}
 	return out, nil
 }

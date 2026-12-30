@@ -1,26 +1,54 @@
 package systemd
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 )
 
-// systemSource asks the running system manager through systemctl.
+// lastEntries is how far back to look for an entry that shows anything.
+// shortcut: a unit that ends in ten blank entries gets no line, read further back if one does.
+const lastEntries = "10"
+
+// systemSource asks the running system manager through systemctl, and the journal through
+// journalctl.
 type systemSource struct {
 	runDir string
-	// systemctl runs systemctl with its arguments and returns what it printed.
-	systemctl func(ctx context.Context, args ...string) ([]byte, error)
+	// Each runs the command it is named for with its arguments and returns what it printed.
+	systemctl, journalctl func(ctx context.Context, args ...string) ([]byte, error)
 }
 
 // System returns the system manager of the machine the agent runs on.
 func System() Source {
-	return systemSource{runDir: "/run/systemd/system", systemctl: func(ctx context.Context, args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, "systemctl", args...).Output()
-	}}
+	return systemSource{runDir: "/run/systemd/system", systemctl: command("systemctl"), journalctl: command("journalctl")}
+}
+
+// command runs name, and leaves it behind when its time is up: one stuck on a failing disk
+// does not die when killed, and waiting for it would cost the whole collection.
+func command(name string) func(ctx context.Context, args ...string) ([]byte, error) {
+	return func(ctx context.Context, args ...string) ([]byte, error) {
+		var out []byte
+		done := make(chan error, 1)
+		go func() {
+			printed, err := exec.CommandContext(ctx, name, args...).Output()
+			out = printed
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			return out, err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func (s systemSource) Booted() bool {
@@ -37,7 +65,7 @@ func (s systemSource) FailedUnits(ctx context.Context) (int, error) {
 	return parse(string(out))
 }
 
-// ListFailed lists the failed units, then reads every one's Result in a single call: two
+// ListFailed lists the failed units, then reads every one's properties in a single call: two
 // reads however many failed. `--plain`, `--no-legend` and `--full` keep the list to one unit per
 // line with its name in full, and `--` lets a name such as `-.mount` through as a name.
 func (s systemSource) ListFailed(ctx context.Context) ([]Unit, error) {
@@ -49,19 +77,77 @@ func (s systemSource) ListFailed(ctx context.Context) ([]Unit, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	out, err = s.systemctl(ctx, append([]string{"show", "--property=Id,Result", "--"}, names...)...)
+	out, err = s.systemctl(ctx, append([]string{"show", "--property=Id,Result,InactiveExitTimestampMonotonic,ExecMainStartTimestampMonotonic", "--"}, names...)...)
 	if err != nil {
 		return nil, fmt.Errorf("systemctl show: %w", err)
 	}
-	results, err := parseShow(string(out))
+	shown, err := parseShow(string(out))
 	if err != nil {
 		return nil, err
 	}
 	units := make([]Unit, len(names))
 	for i, name := range names {
-		units[i] = Unit{Name: name, Result: results[name]}
+		units[i] = shown[name]
+		units[i].Name = name
 	}
 	return units, nil
+}
+
+// Written reads the newest entries of this boot that the unit's processes wrote. They are
+// asked for backwards, since `--lines` counts from the start of a bounded range on some
+// versions of journalctl, and compared with the start of the run on the monotonic clock: a
+// bound given to journalctl is in seconds of a wall clock that may have been set since.
+func (s systemSource) Written(ctx context.Context, unit Unit) ([]string, error) {
+	if unit.began == 0 {
+		return nil, nil
+	}
+	out, err := s.journalctl(ctx, "--quiet", "--no-pager", "--boot", "--reverse", "--lines="+lastEntries,
+		"--output=json", "--output-fields=MESSAGE", "_SYSTEMD_UNIT="+unit.Name)
+	if err != nil {
+		return nil, fmt.Errorf("journalctl: %w", err)
+	}
+	return parseEntries(out, unit.began)
+}
+
+// parseEntries reads the messages of the entries written since began, as journalctl prints
+// them: a JSON object each, the newest first. One without a message ends them, as journalctl
+// leaves out one over 4 096 bytes, and what came before it is not the last thing written.
+func parseEntries(out []byte, began uint64) ([]string, error) {
+	var messages []string
+	for entries := json.NewDecoder(bytes.NewReader(out)); ; {
+		var entry struct {
+			At      uint64          `json:"__MONOTONIC_TIMESTAMP,string"`
+			Message json.RawMessage `json:"MESSAGE"`
+		}
+		if err := entries.Decode(&entry); errors.Is(err, io.EOF) {
+			return messages, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("journalctl printed no entry: %w", err)
+		}
+		text, printed := message(entry.Message)
+		if entry.At < began || !printed {
+			return messages, nil
+		}
+		messages = append(messages, text)
+	}
+}
+
+// message reads a journal field as journalctl writes it in JSON: a string, or the numbers of
+// its bytes when it holds something unprintable, a colour code included.
+func message(raw json.RawMessage) (string, bool) {
+	var text *string
+	if json.Unmarshal(raw, &text) == nil && text != nil {
+		return *text, true
+	}
+	var codes []uint16
+	if json.Unmarshal(raw, &codes) != nil || codes == nil {
+		return "", false
+	}
+	octets := make([]byte, len(codes))
+	for i, code := range codes {
+		octets[i] = byte(code)
+	}
+	return string(octets), true
 }
 
 // parse reads NFailedUnits as systemctl show --value prints it: "3".
@@ -94,12 +180,15 @@ func parseList(text string) ([]string, error) {
 	return names, nil
 }
 
-// parseShow reads the Id and Result of each unit as show prints them: a block of
-// `key=value` lines per unit, blocks parted by a blank line, in no promised order.
-func parseShow(text string) (map[string]string, error) {
-	results := map[string]string{}
+// parseShow reads each unit's properties as show prints them, by unit name: a block of
+// `key=value` lines per unit, blocks parted by a blank line, in no promised order. A run began
+// when its main process started or, without one, when the unit left its rest (ADR 0063); zero,
+// or what is no number, is a time not given.
+func parseShow(text string) (map[string]Unit, error) {
+	units := map[string]Unit{}
 	for _, block := range strings.Split(text, "\n\n") {
-		var id, result string
+		var unit Unit
+		var mainStarted, leftRest uint64
 		for _, line := range strings.Split(strings.TrimSpace(block), "\n") {
 			if line == "" {
 				continue
@@ -110,14 +199,19 @@ func parseShow(text string) (map[string]string, error) {
 			}
 			switch key {
 			case "Id":
-				id = value
+				unit.Name = value
 			case "Result":
-				result = value
+				unit.Result = value
+			case "ExecMainStartTimestampMonotonic":
+				mainStarted, _ = strconv.ParseUint(value, 10, 64)
+			case "InactiveExitTimestampMonotonic":
+				leftRest, _ = strconv.ParseUint(value, 10, 64)
 			}
 		}
-		if id != "" {
-			results[id] = result
+		unit.began = cmp.Or(mainStarted, leftRest)
+		if unit.Name != "" {
+			units[unit.Name] = unit
 		}
 	}
-	return results, nil
+	return units, nil
 }

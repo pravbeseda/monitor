@@ -6,7 +6,9 @@
 - **Decisions:** [0003](../decisions/0003-sensors-are-modules.md),
   [0010](../decisions/0010-agent-configuration.md),
   [0033](../decisions/0033-a-subject-is-a-series.md),
-  [0060](../decisions/0060-a-measurement-may-carry-notes.md)
+  [0044](../decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md),
+  [0060](../decisions/0060-a-measurement-may-carry-notes.md),
+  [0063](../decisions/0063-a-failed-units-last-line-on-request.md)
 
 ## Purpose
 
@@ -16,8 +18,9 @@ it booted, and whether any service failed. Like every sensor, they decide nothin
 series they produce have no level until someone sets one on the series' page
 ([thresholds.md](thresholds.md)).
 
-None of them takes a parameter. What runs where, and how often, is the hub's configuration;
-the compiled-in profiles and intervals that run them are [hub-config.md](hub-config.md)'s.
+What runs where, and how often, is the hub's configuration; the compiled-in profiles and
+intervals that run them are [hub-config.md](hub-config.md)'s. One takes a parameter:
+`systemd`'s [`journal_line`](#the-last-line-a-failed-unit-wrote).
 
 ## Measurements
 
@@ -56,8 +59,40 @@ A unit whose `Result` is absent or empty is named alone. The notes are ordered b
 byte by byte, and are at most the 20 a measurement keeps ([ingest](ingest.md#notes)); a name
 too long for a note's 128 characters is cut to fit and ends in `…`, its result kept. The
 units are read only when the count is above zero, from systemd's list of failed units and
-their `Result` properties (`systemctl list-units --state=failed`, `systemctl show`). Only the
+their `Result` and start times (`systemctl list-units --state=failed`, `systemctl show`). Only the
 system manager is counted, never a user's `systemd --user` instance.
+
+### The last line a failed unit wrote
+
+`Result` says how a unit ended and not why. With `journal_line: true` in the `systemd` entry of
+the hub's file, each named unit's note goes on with the last line its own processes wrote to
+the journal in the run that failed ([0063](../decisions/0063-a-failed-units-last-line-on-request.md)):
+`backup-a.service (exit-code): curl: (22) The requested URL returned error: 504`.
+
+```yaml
+nodes:
+  server-b:
+    class: server
+    token_env: MONITOR_TOKEN_SERVER_B
+    sensors:
+      systemd: { journal_line: true }
+```
+
+**It is off unless the file says so**, and nothing is redacted: turn it on only where what the
+units write, tokens and addresses included, may be stored on the hub and sent to its channels.
+For a `user@` unit that is whatever any program of that user writes.
+Turning it off stops new lines. The ones already sent stay: with the newest value until the
+sensor next reports, and with an event for good.
+
+The run that failed is the unit's last one. A `Result` of `resources` or `start-limit-hit` says
+that systemd did not start it at all, so no run failed and the note has no line. What the
+service manager logs about a unit, such as `Failed with result 'exit-code'`, is not the unit's;
+that its program could not be executed is, since the unit's own process says so. The line is
+shown as text: colour codes are taken out, and every run of white space, control, format and
+line-separating characters becomes one space, since the hub would drop the whole note for one
+of them ([ingest](ingest.md#notes)). The name and the `Result` keep their place in the note's 128
+characters, and the line is cut to what they leave. Reading the journal takes at most half of
+the time the collection has left, so a slow one costs lines and never the count.
 
 ## Behaviour
 
@@ -104,7 +139,31 @@ One row = one test. Anchors: `spec: host-sensors.md#<heading>`.
 | systemd counts one failed unit, then lists none | `systemd.failed_units` 1 with no notes, and no error |
 | systemd counts failed units, then the list or the results fail or print what cannot be read | `systemd.failed_units` with no notes, and an error the agent logs: the count stands without them |
 | systemd does not answer, for the count, the list or the results, before the collection is cancelled | no measurements and an error the agent logs |
+| three units failed, and `journal_line` is not set, or is `false` | their notes are names and results, whatever the units wrote |
 | the machine was not booted with systemd, and the sensor is enabled for it anyway | no measurements and no error: a sensor the configuration runs where it cannot apply stays quiet |
+
+With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
+
+| Machine state | Its note |
+|---|---|
+| the last line it wrote is `error 504`, and systemd's `Failed with result 'exit-code'` came after it | `a.service (exit-code): error 504` |
+| its `Result` is absent or empty, and its last line is `error 504` | `a.service: error 504` |
+| it wrote nothing in the run that failed, and `done` in the run before | `a.service (exit-code)` |
+| it is started again after systemd gave its `Result`, while the journals are being read, whether it then runs or fails | `a.service (exit-code)`: what was read may be the new run's |
+| its `ExecStartPre=` wrote `ready`, and its main process failed without a word | `a.service (exit-code)` |
+| systemd restarted it until its start limit, and each time it wrote `error 504` and died two seconds later | `a.service (exit-code): error 504` |
+| it wrote `done` in a run that succeeded, and its next start failed with `Result` `resources` or `start-limit-hit` | `a.service (resources)` or `a.service (start-limit-hit)` |
+| systemd gives no time it started at | `a.service (exit-code)` |
+| its last line is `error` in red, a tab, then `504` | `a.service (exit-code): error 504` |
+| its last line is a progress bar drawn over itself, `10%`, `90%`, then `error 504` | `a.service (exit-code): error 504` |
+| its last entry is blank, or colour codes alone, and `error 504` came before it | `a.service (exit-code): error 504` |
+| its last entry is one text of several lines, the first `error 504` | `a.service (exit-code): error 504` |
+| its last line is over 4 096 bytes, which `journalctl` leaves out | `a.service (exit-code)`: an earlier line would pass for the last |
+| the note would pass 128 characters | the line cut so that the note is 128 characters, ending in `…` |
+| its name and `Result` leave fewer than 10 of the note's 128 characters for the line | they are the note, without the line |
+| 25 units failed | the first 20 by name, each with its line |
+| systemd does not say in time whether the units were started again | `a.service (exit-code)`, and an error the agent logs |
+| the journal cannot be read, or does not answer in time | `a.service (exit-code)`, and an error the agent logs: the count, the names and the results stand; units named before it keep their lines, and those after it have none |
 
 ### Applicability
 
@@ -117,7 +176,9 @@ One row = one test. Anchors: `spec: host-sensors.md#<heading>`.
 ## Invariants
 
 - Collection is read-only and cheap: no process tree walked, nothing done per unit or per
-  process. Naming the failed units costs a fixed number of reads, however many failed.
+  process. Naming the failed units costs a fixed number of reads, however many failed. The one
+  exception is asked for: with `journal_line`, one read of the journal per named unit, at most
+  20, and the list of failed units once more.
 - No sensor holds state between collections; each reports what the system says now.
 - A sensor that cannot read its value returns an error and no measurements, never a zero:
   a zero is a reading, and `0` failed units or `0` bytes available would be a false one.
@@ -151,6 +212,18 @@ One row = one test. Anchors: `spec: host-sensors.md#<heading>`.
   — changes the notes and not the value, so it moves no level and sends no message: the
   threshold judges the count ([evaluation](evaluation.md#persistence-and-restart)). The page
   shows the new names at once.
+- **A failed unit with no line under `journal_line`**, beyond the rows above, ended in ten blank
+  entries, wrote where this journal does not reach — to a file, or to a journal namespace of
+  its own — or was gone before the journal could tell whose the line was, as a process that
+  fails at once now and then is. A timer runs no process, so it never has one.
+- **The last line is not always the reason**: a program may report an error and then say
+  goodbye, as `mount` does by pointing at `dmesg`, and journald drops what a unit writes past
+  its rate limit. It is the last thing the journal holds from the unit, no more.
+- **A unit restarted until its start limit whose `ExecStartPre=` is what fails** may have no
+  line: systemd then gives no time for the last attempt but that of its end.
+- **A unit restarted at once, with `RestartSec=0`, on a machine short of processor time** may
+  show the last words of the run before when its last run said nothing: the journal received
+  them after that run had begun. At systemd's own pause of 100 ms it was not seen.
 - **The two platforms' memory percentages are not the same judgement**: each is its own
   system's answer, and a threshold set on one machine's series says nothing about another's.
 
@@ -160,7 +233,7 @@ One row = one test. Anchors: `spec: host-sensors.md#<heading>`.
   are [backup-sensor.md](backup-sensor.md)'s.
 - Per-process CPU or memory, swap, temperatures, network — later sensors, not these.
 - Restarting a failed unit: the monitor observes, it does not operate.
-- Why a unit failed beyond its `Result`, read from its journal → #107.
+- More of a unit's journal than its last line: a log is read on the node.
 - Normalising load by core count: a derived series belongs to the semantic engine, not to a
   sensor.
 

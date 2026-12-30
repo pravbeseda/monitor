@@ -122,7 +122,8 @@ Authorization: Bearer <per-node token>
   applies what it receives and never merges anything.
 - A sensor's entry may carry parameters of its own, and `node`, the node its measurements
   belong to ([0044](../decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md),
-  [site-traffic.md](site-traffic.md#the-file)).
+  [site-traffic.md](site-traffic.md#the-file)); [hub-config.md](hub-config.md#the-file) says which
+  there are. One that is not set is absent.
 - The config carries only what the agent acts on: tick, sensor selection, intervals and
   parameters, filesystem allow-list, and the mount prefixes to skip. Thresholds are not in it — they
   are stored on the hub, entered on its page or seeded from the defaults the manifest

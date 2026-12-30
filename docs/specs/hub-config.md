@@ -10,7 +10,8 @@
   [0032](../decisions/0032-thresholds-are-set-in-the-interface.md),
   [0039](../decisions/0039-the-hub-collects-a-service-node.md),
   [0044](../decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md),
-  [0045](../decisions/0045-sites-are-a-node-their-hosts-report-for.md)
+  [0045](../decisions/0045-sites-are-a-node-their-hosts-report-for.md),
+  [0063](../decisions/0063-a-failed-units-last-line-on-request.md)
 
 ## Purpose
 
@@ -101,7 +102,9 @@ response: [ingest](ingest.md#the-agents-target) serves it to a node that asks.
 skip list, and the enabled sensors with their intervals and parameters, in the shape
 [ingest](ingest.md) documents. A sensor's parameters are its own keys, owned by its spec
 ([0044](../decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md)); the first are
-`access_log`'s, which a host receives for the sites it serves ([site-traffic.md](site-traffic.md#configuration)). `silence_after` stays on the hub.
+`access_log`'s, which a host receives for the sites it serves ([site-traffic.md](site-traffic.md#configuration)),
+and the second is `systemd`'s `journal_line`, written in the sensor's entry at any layer
+([host-sensors.md](host-sensors.md#the-last-line-a-failed-unit-wrote)). `silence_after` stays on the hub.
 
 **Thresholds are not in the file at all.** What a series is judged by is entered on the
 page and stored beside the measurements ([thresholds.md](thresholds.md),
@@ -140,6 +143,8 @@ One row = one test. Anchors: `spec: hub-config.md#<heading>`.
 | an interval the file sets below the `base_tick` a node resolves to | startup error naming the sensor: a sensor collects above the tick |
 | `filesystems` present and empty | startup error: no volume would ever be collected |
 | a sensor in a profile with no interval at any layer | startup error naming the sensor, whether or not a node uses that class |
+| `journal_line` in the entry of a sensor other than `systemd`, at the top level, in a class or in a node | startup error naming the key, the sensor and the class or node it is in |
+| `sensors.systemd.journal_line`, at any layer, that is neither `true` nor `false`, or present with no value | startup error naming the key and the class or node it is in |
 | `agent_target` at the top level, in `classes.<name>` or in `nodes.<name>`, that is neither `latest` nor one `MAJOR.MINOR.PATCH` — `1.4`, `v1.4.0`, `01.4.0`, a component of ten digits or more, `""`, or present with no value | startup error naming the key and the class or node it is in |
 | a valid file | the hub starts and every listed node resolves |
 
@@ -163,6 +168,11 @@ The node is listed in `nodes`; the layers apply most-specific-last.
 | the node sets `sensors.disk.interval` | wins over the class |
 | the node sets `sensors.<s>.enabled: false` for a sensor in its profile | that sensor is delivered as `enabled: false`, so the agent stops running it |
 | the node sets `sensors.<s>.enabled: true` for a sensor outside its profile | that sensor is delivered, at its resolved interval |
+| no layer sets `sensors.systemd.journal_line` | delivered without it: the agent reads no journal |
+| the top level sets `sensors.systemd.journal_line: true` | delivered to every node that runs `systemd` |
+| the class sets `sensors.systemd.journal_line` | wins over the top level |
+| the node sets `sensors.systemd.journal_line: false`, its class `true` | the node wins: delivered without it |
+| `sensors.systemd.journal_line: true` for a node whose profile lacks `systemd`, no layer setting `enabled` | `systemd` is not delivered: a parameter does not switch its sensor on |
 | the class sets `base_tick`, `filesystems` or `skip_mounts` | wins over the top level; a node entry wins over the class |
 | `skip_mounts` set to an empty list | nothing is skipped by the list: an empty list is a value, not an omission; volumes macOS hides are still skipped ([disk sensor](disk-sensor.md#enumeration)) |
 | a sensor no layer mentions | absent from the delivered configuration |
@@ -187,6 +197,7 @@ logs both versions when it delivers a new one.
 |---|---|
 | the same file and environment, hub restarted | unchanged: the version is derived, never stored |
 | a value that reaches this node changes | a different version |
+| a release brings a parameter the file does not set | unchanged: nothing new reaches the agent |
 | another node's settings change | unchanged for this node, unless it is the sites node and the change reaches this node's sites ([site-traffic.md](site-traffic.md#configuration)) |
 | a hub-only value changes (`silence_after`, `agent_target`) | unchanged: the agent is never sent it |
 | a threshold is edited on the page | unchanged: no threshold is in the file, and none reaches an agent ([thresholds.md](thresholds.md)) |

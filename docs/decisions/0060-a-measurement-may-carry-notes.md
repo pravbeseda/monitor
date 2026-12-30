@@ -1,7 +1,9 @@
 # 0060. A measurement may carry notes, kept with its series' newest value and its events, never in history
 
 - **Status:** accepted; amends [0031](0031-a-table-of-series.md) — the series row also
-  carries the notes its newest value came with
+  carries the notes its newest value came with; amended by
+  [0063](0063-a-failed-units-last-line-on-request.md) — a failed unit's note may carry the
+  last line it wrote
 - **Date:** 2026-11-12
 - **Source:** issue #104; [host-sensors.md](../specs/host-sensors.md#failed-units) on why
   failed units are a count; [design note](../log/2026-11-12-failed-unit-names.md)

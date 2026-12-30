@@ -38,7 +38,7 @@ func TestBuiltInSensorsNameTheirMetrics(t *testing.T) {
 			"memory.available_bytes": {"Memory available", "Свободно памяти"}}},
 		{uptime.New(nil, nil), map[string]name{"uptime": {"Uptime", "Аптайм"}}, map[string]name{
 			"uptime.boot_seconds": {"Uptime", "Аптайм"}}},
-		{systemd.New(nil, nil), map[string]name{"systemd": {"Services", "Сервисы"}}, map[string]name{
+		{systemd.New(nil, nil, nil), map[string]name{"systemd": {"Services", "Сервисы"}}, map[string]name{
 			"systemd.failed_units": {"Failed units", "Упавшие юниты"}}},
 		{timemachine.New(nil, nil), map[string]name{"timemachine": {"Time Machine", "Time Machine"}}, map[string]name{
 			"timemachine.backup_age_seconds": {"Backup {destination}", "Бэкап {destination}"}}},

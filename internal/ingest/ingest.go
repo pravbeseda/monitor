@@ -393,10 +393,11 @@ func deliver(agent config.Agent) *api.AgentConfig {
 			sites = append(sites, api.Site{Name: site.Name, Log: site.Log})
 		}
 		out.Sensors[name] = api.SensorConfig{
-			Enabled:  sensor.Enabled,
-			Interval: api.FormatDuration(sensor.Interval),
-			Node:     sensor.Node,
-			Sites:    sites,
+			Enabled:     sensor.Enabled,
+			Interval:    api.FormatDuration(sensor.Interval),
+			Node:        sensor.Node,
+			Sites:       sites,
+			JournalLine: sensor.JournalLine,
 		}
 	}
 	return out

@@ -124,6 +124,8 @@ type SensorConfig struct {
 	Node string `json:"node,omitempty"`
 	// Sites are access_log's: the sites this node serves (docs/specs/site-traffic.md).
 	Sites []Site `json:"sites,omitempty"`
+	// JournalLine is systemd's: quote the last line a failed unit wrote (ADR 0063).
+	JournalLine bool `json:"journal_line,omitempty"`
 }
 
 // Site is one site a host serves: the name its series carry and the path of its log.

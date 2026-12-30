@@ -83,3 +83,13 @@ func TestAnItemShowsTheNotesOfItsValue(t *testing.T) {
 	body := showAttention(t, stateOf(silenceOf("server-b", evaluate.OK), units), "/timeline")
 	containsAll(t, "the level item", oneItem(t, body), "2: a.service (exit-code), b.service (timeout)")
 }
+
+// spec: timeline.md#changes, attention.md#items — a long note breaks inside its change and
+// its item instead of widening the page.
+func TestALongNoteBreaksInsideItsChangeAndItem(t *testing.T) {
+	units := noted(judgedAt(reading("server-b", "systemd.failed_units", nil, 1), evaluate.Critical), strings.Repeat("x", 100))
+	body := showAttention(t, stateOf(silenceOf("server-b", evaluate.OK), units), "/timeline")
+	containsAll(t, "style", body,
+		"li.change .value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }",
+		"li.item .value { margin-left: 0.6rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }")
+}

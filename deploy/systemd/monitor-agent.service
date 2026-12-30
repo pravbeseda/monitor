@@ -18,8 +18,9 @@ Restart=always
 RestartSec=5s
 
 # The agent only reads: it stats mounted volumes, reads /proc, sites' access logs and backup
-# jobs' status files, asks systemctl show, and posts what it found. Root is what makes every volume visible, and nothing beyond that is
-# needed.
+# jobs' status files, asks systemctl and, where the hub's file asks for it, journalctl, and
+# posts what it found. Root is what makes every volume and every unit's journal visible, and
+# nothing beyond that is needed.
 # No PrivateTmp: it would mount a private tmpfs over /tmp and /var/tmp inside the service's
 # namespace, and the disk sensor enumerates volumes from /proc/self/mounts — a node whose
 # /tmp is a real volume would simply stop reporting it, with no error and no silent-node

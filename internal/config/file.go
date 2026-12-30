@@ -27,6 +27,9 @@ type file struct {
 type fileSensor struct {
 	Enabled  *bool  `yaml:"enabled"`
 	Interval string `yaml:"interval"`
+	// JournalLine is systemd's, kept as the YAML node for agentTarget's reason: a key with no
+	// value must not read as an absent one (ADR 0063).
+	JournalLine yaml.Node `yaml:"journal_line"`
 }
 
 type fileClass struct {

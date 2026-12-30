@@ -791,3 +791,23 @@ func (unwired) Defaults() map[string]sensor.Default {
 		"x.bad": {Direction: sensor.Above, Warning: new(math.Inf(1))},
 	}
 }
+
+// spec: hub-config.md#resolution — a sensor reads whether to quote the journal from its entry
+// of the delivered configuration, and quotes none before one arrives.
+func TestJournalLineComesFromTheSensorEntry(t *testing.T) {
+	h, c := &hub{}, &clock{at: start}
+	h.answers = []answer{{response: configure("v1", "5m", map[string]api.SensorConfig{
+		"systemd": {Enabled: true, Interval: "15m", JournalLine: true},
+		"disk":    {Enabled: true, Interval: "15m"},
+	})}}
+	a := newAgent(t, h, c)
+	if a.JournalLine("systemd") {
+		t.Fatalf("journal_line before any configuration")
+	}
+	if err := a.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if !a.JournalLine("systemd") || a.JournalLine("disk") {
+		t.Errorf("journal_line = %v for systemd and %v for disk, want it for systemd alone", a.JournalLine("systemd"), a.JournalLine("disk"))
+	}
+}

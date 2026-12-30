@@ -195,7 +195,8 @@ Each line is an index into the ADR that owns it.
   an agent collects and how often stays configuration. → 0032, 0033, 0048, 0052
 - **A measurement may carry notes** — short verbatim lines about that one value, such as the
   units a failed-units count counts — kept with its series' newest value and its events,
-  never in history, and judged by nothing. → 0060
+  never in history, and judged by nothing. The last line a failed unit wrote joins its note
+  only where the hub's file asks. → 0060, 0063
 - **A sensor may group its family by a label**, and the item page draws each group as a
   panel: generic, or one of the skin's own for a family it knows. → 0051
 - **The semantic core is the single source of truth**; the State API carries semantics only,
