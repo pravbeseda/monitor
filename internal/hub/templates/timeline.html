@@ -6,16 +6,17 @@
     body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 72rem; padding: 0 1rem; }
     {{- template "attention-style" }}
     .columns { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1.5rem; align-items: start; }
-    @media (max-width: 52rem) { .columns { grid-template-columns: 1fr; } }
+    @media (max-width: 52rem) { .columns { grid-template-columns: minmax(0, 1fr); } }
     h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin: 0 0 0.8rem; }
     section.panel { background: var(--grid); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem; margin-bottom: 1.5rem; overflow-x: auto; }
     section.now h1.headline { font-size: 1.3rem; margin-top: 0; }
     section.now li.item { background: var(--bg); }
     .lane, .hours { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.6rem; align-items: center; margin-bottom: 0.35rem; min-width: 30rem; }
     .lane .node { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cells, .hours .ticks { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
+    .cells, .hours .ticks { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
     .cells { height: 1.1rem; }
     .hour { font-size: 0.7rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+    @media (max-width: 36rem) { .lane, .hours { min-width: 18rem; } .hour { font-size: 0.6rem; } }
     i.cell { display: block; border-radius: 2px; min-height: 0.8rem; }
     i.cell-ok { background: color-mix(in srgb, var(--accent) 55%, transparent); }
     i.cell-warning { background: var(--warn); }
