@@ -169,3 +169,19 @@ func TestCollectDropsTheLinesItCannotVouchFor(t *testing.T) {
 		t.Fatalf("notes = %q, %v; want the name and the Result beside the error", notes, err)
 	}
 }
+
+// spec: host-sensors.md#failed-units — systemd not answering the second time is given up while
+// the collection still has time to answer.
+func TestCollectGivesUpAskingAgainInTime(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	source := fake{booted: true, failed: 1, units: []systemd.Unit{failed("a.service", "exit-code")},
+		written: map[string][]string{"a.service": {"error 504"}}, listed: new(int), relistSlow: true}
+	got, err := systemd.New(source, on, time.Now).Collect(ctx)
+	if ctx.Err() != nil {
+		t.Fatalf("asking again took all the time the collection had")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) || len(got) != 1 || !slices.Equal(got[0].Notes, []string{"a.service (exit-code)"}) {
+		t.Fatalf("got %+v, %v; want the count, the name and the Result beside the error", got, err)
+	}
+}

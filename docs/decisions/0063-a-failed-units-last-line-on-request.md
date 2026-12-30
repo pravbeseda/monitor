@@ -38,7 +38,8 @@ own `Failed with result`, which says nothing new. And reading it costs a call pe
 ## Consequences
 
 - A sensor no longer does a fixed amount of work whatever failed: with the parameter on, it
-  reads the journal once per named unit, at most 20 times a collection.
+  reads the journal once per named unit, at most 20 times a collection, and lists the failed
+  units once more.
 - Turning the parameter off takes back nothing already sent
   ([host-sensors.md](../specs/host-sensors.md#the-last-line-a-failed-unit-wrote)).
 - A line often holds an address, and Telegram fetches the first one in a message to preview it.

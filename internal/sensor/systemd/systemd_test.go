@@ -32,9 +32,11 @@ type fake struct {
 	slow    bool
 	// read lists the units whose journal was read.
 	read *[]string
-	// listed counts the listings, and relistErr is what those after the first answer.
-	listed    *int
-	relistErr error
+	// listed counts the listings, and relistErr is what those after the first answer; with
+	// relistSlow they answer only when their time is up.
+	listed     *int
+	relistErr  error
+	relistSlow bool
 }
 
 func (f fake) Booted() bool { return f.booted }
@@ -47,7 +49,12 @@ func (f fake) ListFailed(ctx context.Context) ([]systemd.Unit, error) {
 		return nil, ctx.Err()
 	}
 	if f.listed != nil {
-		if *f.listed++; *f.listed > 1 && f.relistErr != nil {
+		*f.listed++
+		if *f.listed > 1 && f.relistSlow {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		if *f.listed > 1 && f.relistErr != nil {
 			return nil, f.relistErr
 		}
 	}
