@@ -25,9 +25,9 @@ own `Failed with result`, which says nothing new. And reading it costs a call pe
   service manager's about the unit and never one from another run: a unit that fails without
   a word would otherwise be explained by the words of a run that succeeded. The run begins when
   its main process started or, without one, when the unit left its rest, which a restart moves
-  to the end of a run, and ends when systemd was asked which units had failed, since one may
-  be started again before its journal is read. Times are compared on the monotonic clock:
-  seconds of the wall clock would let the last words of the run before in.
+  to the end of a run. Times are compared on the monotonic clock: seconds of the wall clock
+  would let the last words of the run before in. systemd is asked for the failed units again
+  once their journals are read, and a unit started since has no line.
 - **It joins the unit's note**, after the name and the `Result`, within the bounds of 0060. It
   is cut before they are.
 - **It never costs what the note said without it.** A journal that fails or is slow leaves the
@@ -58,6 +58,9 @@ own `Failed with result`, which says nothing new. And reading it costs a call pe
   then. On a loaded machine 38 of 150 units that wrote a line and failed had none under their
   id, and all 150 had it since their start. Beside the time, the id caught nothing more: a line
   the journal receives late is one whose id it could not look up.
+- **Quoting only what was written before systemd was asked** — rejected: the journal stamps a
+  line when it receives it, so the bound could drop the failure's own last words and leave the
+  line before them.
 - **A note of its own for the line** — rejected: it would spend one of the 20 notes, and
   nothing in a list of notes ties one to the next.
 - **Several lines, or the whole tail** — rejected: a note is 128 characters, and the place to

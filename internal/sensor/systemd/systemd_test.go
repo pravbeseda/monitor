@@ -32,6 +32,9 @@ type fake struct {
 	slow    bool
 	// read lists the units whose journal was read.
 	read *[]string
+	// listed counts the listings, and relistErr is what those after the first answer.
+	listed    *int
+	relistErr error
 }
 
 func (f fake) Booted() bool { return f.booted }
@@ -43,7 +46,12 @@ func (f fake) ListFailed(ctx context.Context) ([]systemd.Unit, error) {
 		f.cancel()
 		return nil, ctx.Err()
 	}
-	return f.units, f.listErr
+	if f.listed != nil {
+		if *f.listed++; *f.listed > 1 && f.relistErr != nil {
+			return nil, f.relistErr
+		}
+	}
+	return slices.Clone(f.units), f.listErr
 }
 
 func (f fake) Written(ctx context.Context, unit systemd.Unit) ([]string, error) {

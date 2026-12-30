@@ -158,3 +158,14 @@ func TestCollectGivesASlowJournalHalfTheTimeLeft(t *testing.T) {
 		t.Fatalf("got %+v, %v; want the count, the name and the Result beside the error", got, err)
 	}
 }
+
+// spec: host-sensors.md#failed-units — systemd not saying whether the units were started again
+// costs their lines, never the count, the names or the results.
+func TestCollectDropsTheLinesItCannotVouchFor(t *testing.T) {
+	broken := errors.New("exit status 1")
+	notes, err := withLines(t, fake{booted: true, failed: 1, units: []systemd.Unit{failed("a.service", "exit-code")},
+		written: map[string][]string{"a.service": {"error 504"}}, listed: new(int), relistErr: broken})
+	if !errors.Is(err, broken) || !slices.Equal(notes, []string{"a.service (exit-code)"}) {
+		t.Fatalf("notes = %q, %v; want the name and the Result beside the error", notes, err)
+	}
+}

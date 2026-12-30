@@ -149,7 +149,7 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
 | the last line it wrote is `error 504`, and systemd's `Failed with result 'exit-code'` came after it | `a.service (exit-code): error 504` |
 | its `Result` is absent or empty, and its last line is `error 504` | `a.service: error 504` |
 | it wrote nothing in the run that failed, and `done` in the run before | `a.service (exit-code)` |
-| its last line is `error 504`, and it is started again and writes `recovered` while the units are being read | `a.service (exit-code): error 504` |
+| it is started again while the units are being read, whether it then runs or fails | `a.service (exit-code)`: what was read may be the new run's |
 | its `ExecStartPre=` wrote `ready`, and its main process failed without a word | `a.service (exit-code)` |
 | systemd restarted it until its start limit, and each time it wrote `error 504` and died two seconds later | `a.service (exit-code): error 504` |
 | it wrote `done` in a run that succeeded, and its next start failed with `Result` `resources` or `start-limit-hit` | `a.service (resources)` or `a.service (start-limit-hit)` |
@@ -162,6 +162,7 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
 | the note would pass 128 characters | the line cut so that the note is 128 characters, ending in `…` |
 | its name and `Result` leave fewer than 10 of the note's 128 characters for the line | they are the note, without the line |
 | 25 units failed | the first 20 by name, each with its line |
+| systemd does not say in time whether the units were started again | `a.service (exit-code)`, and an error the agent logs |
 | the journal cannot be read, or does not answer in time | `a.service (exit-code)`, and an error the agent logs: the count, the names and the results stand; units named before it keep their lines, and those after it have none |
 
 ### Applicability
@@ -177,7 +178,7 @@ With `journal_line: true`, `a.service` having failed with `Result` `exit-code`:
 - Collection is read-only and cheap: no process tree walked, nothing done per unit or per
   process. Naming the failed units costs a fixed number of reads, however many failed. The one
   exception is asked for: with `journal_line`, one read of the journal per named unit, at most
-  20.
+  20, and the list of failed units once more.
 - No sensor holds state between collections; each reports what the system says now.
 - A sensor that cannot read its value returns an error and no measurements, never a zero:
   a zero is a reading, and `0` failed units or `0` bytes available would be a false one.

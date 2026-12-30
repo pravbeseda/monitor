@@ -4,6 +4,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -40,9 +41,9 @@ type Source interface {
 // none.
 type Unit struct {
 	Name, Result string
-	// began is when its last run did, zero when systemd gives no time, and seen is when
-	// systemd was asked, both in microseconds of the monotonic clock.
-	began, seen uint64
+	// began is when its last run did, in microseconds of the monotonic clock; zero when
+	// systemd gives no time.
+	began uint64
 }
 
 // Sensor reports the failed-unit count.
@@ -109,15 +110,34 @@ func (s *Sensor) Collect(ctx context.Context) ([]sensor.Measurement, error) {
 	return []sensor.Measurement{count}, err
 }
 
-// lastLines are the last lines the units wrote in the runs that failed, by unit name. They
-// get half of the time the collection has left, so that a slow journal never costs the count,
-// and stop at the first that cannot be read, as what fails one fails the rest.
+// lastLines are the last lines the units wrote in the runs that failed, by unit name. A unit
+// started again meanwhile has none, since what was read may be the new run's words. The
+// journal gets half of the time the collection has left, and asking systemd again half of the
+// rest, so that neither ever costs the count.
 func (s *Sensor) lastLines(ctx context.Context, units []Unit) (map[string]string, error) {
-	if deadline, bounded := ctx.Deadline(); bounded {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
-		defer cancel()
+	lines, err := s.readLines(ctx, units)
+	if len(lines) == 0 {
+		return nil, err
 	}
+	bounded, cancel := halfOf(ctx)
+	defer cancel()
+	still, listErr := s.source.ListFailed(bounded)
+	if listErr != nil {
+		return nil, errors.Join(err, fmt.Errorf("name failed units again: %w", listErr))
+	}
+	for _, unit := range units {
+		if !slices.Contains(still, unit) {
+			delete(lines, unit.Name)
+		}
+	}
+	return lines, err
+}
+
+// readLines reads the units' journals, and stops at the first that cannot be read, as what
+// fails one fails the rest.
+func (s *Sensor) readLines(ctx context.Context, units []Unit) (map[string]string, error) {
+	ctx, cancel := halfOf(ctx)
+	defer cancel()
 	lines := map[string]string{}
 	for _, unit := range units {
 		// systemd refused to start it, so the last run it had is one that did not fail.
@@ -128,9 +148,20 @@ func (s *Sensor) lastLines(ctx context.Context, units []Unit) (map[string]string
 		if err != nil {
 			return lines, fmt.Errorf("read the journal of %s: %w", unit.Name, err)
 		}
-		lines[unit.Name] = lastLine(written)
+		if line := lastLine(written); line != "" {
+			lines[unit.Name] = line
+		}
 	}
 	return lines, nil
+}
+
+// halfOf bounds ctx to half of the time it has left.
+func halfOf(ctx context.Context) (context.Context, context.CancelFunc) {
+	deadline, bounded := ctx.Deadline()
+	if !bounded {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, time.Until(deadline)/2)
 }
 
 // escapes are a terminal's escape sequences: colours, cursor moves, character sets.
