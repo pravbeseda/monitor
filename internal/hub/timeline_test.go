@@ -585,8 +585,8 @@ func TestAChangeSaysTheDeclaredName(t *testing.T) {
 }
 
 // spec: timeline.md#page — on a phone the lane shrinks to its window, so that the newest hours
-// are not off its edge, and narrower still it scrolls inside its panel; the page's one column
-// is never wider than the window. Each narrow rule follows the wide one it replaces, which would win otherwise.
+// are not off its edge, the name giving way before the hours do; the page's one column is never
+// wider than the window. Each narrow rule follows the wide one it replaces, which would win otherwise.
 func TestTheLaneFitsAPhone(t *testing.T) {
 	body := showTimeline(t, timelineStore(reportingNode("server-b")), "/timeline")
 	inOrder(t, body,
@@ -596,5 +596,5 @@ func TestTheLaneFitsAPhone(t *testing.T) {
 		"min-width: 30rem; }",
 		".cells, .hours .ticks { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr));",
 		".hour { font-size: 0.7rem;",
-		"@media (max-width: 36rem) { .lane, .hours { min-width: 18rem; } .hour { font-size: 0.6rem; } }")
+		"@media (max-width: 36rem) { .lane, .hours { grid-template-columns: minmax(4rem, 6.5rem) minmax(10.9rem, 1fr); min-width: 0; } .hour { font-size: 0.6rem; } }")
 }

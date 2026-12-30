@@ -196,8 +196,7 @@ fresh at every moment.
 | `/timeline` | the timeline, under the tabs with its own marked ([web](web.md#skins)) |
 | `/timeline?lang=ru` | every word in Russian, the language kept on every link |
 | a new anomaly, a level change or a node falling silent while the page is open | on the page within 30 seconds without a reload, all three in now ([web](web.md#live)), and within 90 seconds in the lane and the changes: the tick records it within a minute |
-| a phone's window, 360 pixels wide or more | all 24 hours of the lane at once, in narrower cells, the hours under them apart; the page keeps the window's width |
-| a window narrower than that | the lane scrolls sideways inside its panel; the page still keeps the window's width |
+| a phone's window, 320 pixels wide or more | all 24 hours of the lane at once, in narrower cells, the hours under them apart; a node's name is cut shorter where they need its room; the page keeps the window's width |
 | the state, the log or the stored points cannot be read | the same failure `/debug` answers with |
 
 ## Invariants
