@@ -1,6 +1,7 @@
 # 0045. Sites are a node of their own, which the agent of each site's host reports for
 
-- **Status:** accepted
+- **Status:** accepted, amended by
+  [0062](0062-a-measurement-a-node-may-not-report-is-dropped-alone.md)
 - **Date:** 2026-10-03
 - **Source:** [site traffic spec](../specs/site-traffic.md),
   [design notes](../log/2026-10-03-site-traffic.md)

@@ -11,7 +11,8 @@
   [0033](../decisions/0033-a-subject-is-a-series.md),
   [0034](../decisions/0034-a-series-without-a-sensor-still-ages.md),
   [0045](../decisions/0045-sites-are-a-node-their-hosts-report-for.md),
-  [0060](../decisions/0060-a-measurement-may-carry-notes.md)
+  [0060](../decisions/0060-a-measurement-may-carry-notes.md),
+  [0062](../decisions/0062-a-measurement-a-node-may-not-report-is-dropped-alone.md)
 
 ## Purpose
 
@@ -80,9 +81,8 @@ Authorization: Bearer <per-node token>
   by the longest interval among the sensors its node runs
   ([evaluation](evaluation.md#freezing)).
 - a measurement's `node` — optional — names the node it belongs to; absent, it is the
-  request's. Another node is accepted only as the sites node, and a measurement of a site
-  the requesting node does not host is dropped
-  ([site-traffic.md](site-traffic.md#ingest)).
+  request's. Another node is accepted only as the sites node, for a site the requesting node
+  hosts; a measurement for any other is dropped ([site-traffic.md](site-traffic.md#ingest)).
   The sites node is seen when one of its measurements is stored, never by the request itself.
 - a measurement's `notes` — optional — are short lines about that one value, such as the
   units a failed-unit count counts. The hub keeps them with the series' newest value only,
@@ -141,7 +141,6 @@ One row = one test. Anchors: `spec: ingest.md#<heading>`.
 | no `Authorization` header | 401 | nothing stored |
 | token unknown to the hub | 401 | nothing stored |
 | valid token, `node` ≠ token's node | 403 | nothing stored |
-| valid token, a measurement's `node` naming another node than the token's or the sites node | 403 | nothing stored ([site-traffic.md](site-traffic.md#ingest)) |
 | valid token, matching `node` | proceeds to validation | — |
 
 ### Validation
@@ -162,7 +161,7 @@ One row = one test. Anchors: `spec: ingest.md#<heading>`.
 
 | Request | Response | Side effect |
 |---|---|---|
-| valid request | 200 | all measurements stored, but the sites node's for a site the node does not host ([site-traffic.md](site-traffic.md#ingest)); node's last-seen set to hub receipt time; node's agent version replaced by the request's |
+| valid request | 200 | all measurements stored but those the node may not report: another node's, unless it is the sites node's for a site the node hosts ([site-traffic.md](site-traffic.md#ingest)); node's last-seen set to hub receipt time; node's agent version replaced by the request's |
 | valid request, `measurements` empty | 200 | no measurements stored; the node updated as for any valid request |
 | a service node's report in process, `measurements` empty | — | no measurements stored and last-seen left alone, unless the hub has no record of the node yet: then it is recorded as an empty request would be; its agent version, configuration version and manifest are updated either way ([services.md](services.md#the-file-and-the-environment)) |
 | measurement with a metric id the hub has never seen | 200 | stored; it is listed and charted like any other series, and has no level until a threshold is set for it or seeded from its sensor's default ([thresholds](thresholds.md#defaults)) |
@@ -236,10 +235,9 @@ installer resolves it ([installer.md](installer.md#answering-a-follow-run-for-th
 
 ## Invariants
 
-- Nothing is stored unless the response is 200: a request is atomic. The one measurement a
-  200 leaves out is the sites node's for a site the requesting node does not host, which is
-  dropped so that the host still receives its new configuration
-  ([site-traffic.md](site-traffic.md#ingest)).
+- Nothing is stored unless the response is 200: a request is atomic. A 200 leaves out only the
+  measurements the requesting node may not report, which are dropped so that a host using an
+  old configuration still receives its new one ([site-traffic.md](site-traffic.md#ingest)).
 - Every 200 from `/api/v1/ingest` advances the node's last-seen, measurements or not —
   arrival of an agent's request is what "the agent is alive" means. A node's updater asking
   for its target says nothing about its agent, and advances nothing. A service node, which

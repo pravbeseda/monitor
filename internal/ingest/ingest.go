@@ -83,9 +83,7 @@ func (h *Handler) Accept(ctx context.Context, node config.Node, req api.Request)
 	if in.Node != node.Name {
 		return api.Response{}, api.StatusError{Status: http.StatusForbidden, Message: "the node does not belong to this token"}
 	}
-	if in.Measurements, err = h.owned(node, in.Measurements); err != nil {
-		return api.Response{}, err
-	}
+	in.Measurements = h.owned(node, in.Measurements)
 	in.Names = declaredNames(req.Manifest, in.Measurements)
 	in.Defaults = declaredDefaults(req.Manifest, in.Measurements)
 	// A service node cannot sleep, so only a stored measurement is a sign of life; an empty
@@ -107,31 +105,37 @@ func (h *Handler) Accept(ctx context.Context, node config.Node, req api.Request)
 	return api.Response{ConfigVersion: node.Version, Config: deliver(node.Agent)}, nil
 }
 
-// owned keeps the measurements node may store: its own, and the sites node's for the sites
-// it serves. One of the sites node's for any other site is dropped alone, so that a host
-// still holding an old list of sites gets the 200 that carries its new one (ADR 0045); one
-// naming any other node refuses the request.
-func (h *Handler) owned(node config.Node, measurements []storage.Measurement) ([]storage.Measurement, error) {
+// owned keeps the measurements node may report: its own, and the sites node's for the sites
+// it serves. Any other is dropped alone, so that a host still holding an old configuration
+// gets the 200 that carries its new one (ADR 0062). The sender chose the names it is dropped
+// for, so the log takes one line a request and only the start of a name.
+func (h *Handler) owned(node config.Node, measurements []storage.Measurement) []storage.Measurement {
 	kept := make([]storage.Measurement, 0, len(measurements))
+	var first storage.Measurement
+	dropped := 0
 	for _, m := range measurements {
 		if m.Node == node.Name {
 			m.Node = ""
 		}
 		if m.Node != "" {
-			if other, _ := h.config.Node(m.Node); !other.SitesNode() {
-				return nil, api.StatusError{Status: http.StatusForbidden,
-					Message: fmt.Sprintf("measurement %s names node %s, which does not belong to this token", m.Metric, m.Node)}
-			}
+			other, _ := h.config.Node(m.Node)
 			site, labelled := m.Labels["site"]
-			if host, ok := h.config.HostOf(site); !labelled || !ok || host != node.Name {
-				slog.Warn("drop a measurement of a site the node does not serve",
-					"node", node.Name, "for", m.Node, "site", site, "labelled", labelled, "metric", m.Metric)
+			if host, _ := h.config.HostOf(site); !other.SitesNode() || !labelled || host != node.Name {
+				if dropped == 0 {
+					first = m
+				}
+				dropped++
 				continue
 			}
 		}
 		kept = append(kept, m)
 	}
-	return kept, nil
+	if dropped > 0 {
+		site, labelled := first.Labels["site"]
+		slog.Warn("drop measurements the node may not report", "node", node.Name, "dropped", dropped,
+			"for", fmt.Sprintf("%.100s", first.Node), "site", fmt.Sprintf("%.100s", site), "labelled", labelled)
+	}
+	return kept
 }
 
 // authenticate resolves the bearer token to its node, comparing in constant time so that

@@ -8,7 +8,8 @@
   [0010](../decisions/0010-agent-configuration.md),
   [0033](../decisions/0033-a-subject-is-a-series.md),
   [0044](../decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md),
-  [0045](../decisions/0045-sites-are-a-node-their-hosts-report-for.md)
+  [0045](../decisions/0045-sites-are-a-node-their-hosts-report-for.md),
+  [0062](../decisions/0062-a-measurement-a-node-may-not-report-is-dropped-alone.md)
 
 ## Purpose
 
@@ -172,8 +173,9 @@ One row = one test. Anchors: `spec: site-traffic.md#<heading>`.
 |---|---|---|
 | a measurement with `node: sites` and `site: blog-a`, which `server-b` hosts | 200 | stored under the sites node; `server-b`'s last-seen advances, and the sites node is seen |
 | an empty batch | 200 | `server-b` is seen; the sites node is not |
-| a measurement with `node: sites` and a site `server-b` does not host — moved away, removed, or unknown — or no `site` label | 200 | that measurement dropped and the request logged naming the node and the site, or saying it had none; the rest stored, and the configuration delivered, so a host still holding an old list receives the new one |
-| a measurement whose `node` names another agent's node, a service node, or no node of the file | 403 | nothing stored |
+| a measurement with `node: sites` and a site `server-b` does not host — moved away, removed, or unknown — or no `site` label | 200 | that measurement dropped and logged naming `server-b` and the site, or saying it had none; the rest stored, and the configuration delivered, so a host still holding an old list receives the new one |
+| a measurement whose `node` is another agent's node, a service node, or no node of the file — a sites node since taken out or renamed, or a name it never held | 200 | the same, the log naming the node it was for: a host still using the sites node's old name receives the configuration that ends it |
+| 500 measurements `server-b` may not report, for several nodes and sites | 200 | one line logged: their number, and the node and site of the first, a long name cut short |
 | a measurement whose `node` is `server-b` | 200 | as without the field |
 | a measurement whose `node` is not a string, or is empty | 400 | nothing stored |
 

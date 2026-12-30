@@ -68,7 +68,7 @@ One decision per file, each stating what was rejected and why. New records start
 | [0042](decisions/0042-an-anomalys-start-and-end-are-recorded.md) | An anomaly's start and end are recorded by the evaluation tick | accepted |
 | [0043](decisions/0043-the-hub-hosts-backup-belongs-to-its-provisioning.md) | The hub host's backup belongs to its provisioning; the repository states what it must keep | accepted |
 | [0044](decisions/0044-a-sensor-takes-its-parameters-from-the-hub.md) | A sensor takes its parameters from the hub, in its entry of the configuration | accepted |
-| [0045](decisions/0045-sites-are-a-node-their-hosts-report-for.md) | Sites are a node of their own, which the agent of each site's host reports for | accepted |
+| [0045](decisions/0045-sites-are-a-node-their-hosts-report-for.md) | Sites are a node of their own, which the agent of each site's host reports for | accepted, amended by [0062](decisions/0062-a-measurement-a-node-may-not-report-is-dropped-alone.md) |
 | [0046](decisions/0046-an-overview-of-items-rendered-by-the-hub.md) | An overview of items, rendered by the hub, opens a page per item | accepted, amended by [0053](decisions/0053-a-computer-card-is-lines-on-a-shared-scale.md), [0056](decisions/0056-cards-in-a-section-are-ordered-by-name.md), [0057](decisions/0057-sites-are-a-sortable-table.md), [0058](decisions/0058-a-computers-page-is-tiles.md) |
 | [0047](decisions/0047-a-pull-request-opens-without-a-gate.md) | A pull request opens without a gate; only the merge waits | accepted |
 | [0048](decisions/0048-a-sensor-names-its-metrics.md) | A sensor names its metrics; the hub shows the name wherever a person reads one | accepted, amended by [0053](decisions/0053-a-computer-card-is-lines-on-a-shared-scale.md) |
@@ -85,6 +85,7 @@ One decision per file, each stating what was rejected and why. New records start
 | [0059](decisions/0059-all-series-is-two-panes-and-settings-a-dialog.md) | All series is two panes, and a series' settings open in a dialog from any hub page | accepted |
 | [0060](decisions/0060-a-measurement-may-carry-notes.md) | A measurement may carry notes, kept with its series' newest value and the events it produces, never in history: the failed units a count names | accepted |
 | [0061](decisions/0061-a-removed-node-is-deleted-by-hand.md) | A node the file no longer names is deleted with its history only when a reader asks, on a page of its own | accepted |
+| [0062](decisions/0062-a-measurement-a-node-may-not-report-is-dropped-alone.md) | A measurement a node may not report is dropped alone, and the rest of its request is kept | accepted |
 
 ## Behaviour specs
 
